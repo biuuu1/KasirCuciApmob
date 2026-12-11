@@ -34,7 +34,7 @@ class AdminReceiptPreview extends StatelessWidget {
                   store.logoUrl!,
                   height: 48,
                   fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) => const Icon(Icons.storefront, size: 36),
+                  errorBuilder: (_, _, _) => const Icon(Icons.storefront, size: 36),
                 ),
               ),
             ),
