@@ -78,13 +78,9 @@ class _TransTabState extends State<TransTab> {
             onChanged: (v) => setState(() => _autoPrint = v),
           ),
           const SizedBox(height: 12),
-          ElevatedButton(
+          AdminPrimaryButton(
+            label: _saving ? 'Menyimpan...' : 'Simpan Pengaturan Transaksi',
             onPressed: _saving ? null : _save,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AdminColors.indigo,
-              foregroundColor: Colors.white,
-            ),
-            child: Text(_saving ? 'Menyimpan...' : 'Simpan Pengaturan Transaksi'),
           ),
         ],
       ),

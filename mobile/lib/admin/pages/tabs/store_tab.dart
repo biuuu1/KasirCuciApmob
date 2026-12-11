@@ -87,36 +87,23 @@ class _StoreTabState extends State<StoreTab> {
               const SizedBox(height: 14),
               TextField(
                 controller: _nameCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Nama Toko / Outlet',
-                  border: OutlineInputBorder(),
-                ),
+                decoration: adminInputDecoration('Nama Toko / Outlet'),
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: _addrCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Alamat Outlet',
-                  border: OutlineInputBorder(),
-                ),
+                decoration: adminInputDecoration('Alamat Outlet'),
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: _phoneCtrl,
                 keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(
-                  labelText: 'No. Telepon / WhatsApp Outlet',
-                  border: OutlineInputBorder(),
-                ),
+                decoration: adminInputDecoration('No. Telepon / WhatsApp Outlet'),
               ),
               const SizedBox(height: 14),
-              ElevatedButton(
+              AdminPrimaryButton(
+                label: _saving ? 'Menyimpan...' : 'Simpan Identitas Toko',
                 onPressed: _saving ? null : _saveInfo,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AdminColors.indigo,
-                  foregroundColor: Colors.white,
-                ),
-                child: Text(_saving ? 'Menyimpan...' : 'Simpan Identitas Toko'),
               ),
             ],
           ),

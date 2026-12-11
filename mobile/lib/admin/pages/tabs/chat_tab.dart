@@ -72,46 +72,30 @@ class _ChatTabState extends State<ChatTab> {
           TextField(
             controller: _masukCtrl,
             maxLines: 2,
-            decoration: const InputDecoration(
-              labelText: 'Template WA: Pesanan Masuk',
-              border: OutlineInputBorder(),
-            ),
+            decoration: adminInputDecoration('Template WA: Pesanan Masuk'),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _selesaiCtrl,
             maxLines: 2,
-            decoration: const InputDecoration(
-              labelText: 'Template WA: Cucian Selesai',
-              border: OutlineInputBorder(),
-            ),
+            decoration: adminInputDecoration('Template WA: Cucian Selesai'),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _diantarCtrl,
             maxLines: 2,
-            decoration: const InputDecoration(
-              labelText: 'Template WA: Sedang Diantar',
-              border: OutlineInputBorder(),
-            ),
+            decoration: adminInputDecoration('Template WA: Sedang Diantar'),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _footerCtrl,
             maxLines: 2,
-            decoration: const InputDecoration(
-              labelText: 'Catatan Kaki Nota (receipt_footer)',
-              border: OutlineInputBorder(),
-            ),
+            decoration: adminInputDecoration('Catatan Kaki Nota (receipt_footer)'),
           ),
           const SizedBox(height: 14),
-          ElevatedButton(
+          AdminPrimaryButton(
+            label: _saving ? 'Menyimpan...' : 'Simpan Pengaturan Chat & Nota',
             onPressed: _saving ? null : _save,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AdminColors.indigo,
-              foregroundColor: Colors.white,
-            ),
-            child: Text(_saving ? 'Menyimpan...' : 'Simpan Pengaturan Chat & Nota'),
           ),
         ],
       ),
