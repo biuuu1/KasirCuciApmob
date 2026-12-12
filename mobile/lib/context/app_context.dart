@@ -1,6 +1,7 @@
 // State global Kasir (konversi dari frontend/src/context/AppContext.jsx).
 import 'package:flutter/foundation.dart';
 import '../services/api_service.dart';
+import '../utils/security.dart';
 
 class AppContext extends ChangeNotifier {
   Map<String, dynamic>? session;
@@ -55,6 +56,12 @@ class AppContext extends ChangeNotifier {
   Future<void> loginKasir(String code) async {
     final data = await ApiService.loginKasir(code);
     session = data['user'] as Map<String, dynamic>?;
+    await LocationStorage.saveLoginLocation(
+      lat: -7.5592,
+      lng: 110.8561,
+      role: 'kasir',
+      label: 'Kasir ${session?['cashier_code'] ?? code}',
+    );
     await loadInitialData();
   }
 

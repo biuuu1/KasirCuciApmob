@@ -1,0 +1,91 @@
+// Halaman Pengantaran Kurir (konversi dari frontend/src/pages/Delivery.jsx).
+import 'dart:io';
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../admin/components/admin_ui.dart';
+import '../context/app_context.dart';
+import '../services/api_service.dart';
+
+class DeliveryPage extends StatelessWidget {
+  final AppContext app;
+
+  const DeliveryPage({super.key, required this.app});
+
+  Future<void> _openUrl(String url) async {
+    final uri = Uri.parse(url);
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
+
+  Future<void> _uploadProof(BuildContext context, Map<String, dynamic> order) async {
+    final picked = await ImagePicker().pickImage(source: ImageSource.camera, imageQuality: 80);
+    if (picked == null) return;
+    try {
+      await ApiService.uploadDeliveryProof(
+        orderId: order['id'].toString(),
+        receivedBy: (order['customer_name'] ?? 'Pelanggan').toString(),
+        receiptPhoto: File(picked.path),
+        codPaid: order['payment_status'] != 'lunas',
+      );
+      await app.refreshOrders();
+      if (context.mounted) showAdminToast(context, 'Bukti pengantaran berhasil diunggah.');
+    } catch (e) {
+      if (context.mounted) showAdminToast(context, 'Gagal upload bukti: $e', isError: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!app.isLoggedIn) {
+      return const Center(child: Text('Silakan login kasir untuk melihat pengantaran.'));
+    }
+    final list = app.orders.where((o) => o['delivery_type'] == 'kurir' && o['status'] != 'batal').toList();
+    if (list.isEmpty) {
+      return const Center(child: Text('Belum ada pesanan antar kurir.'));
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.all(16),
+      itemCount: list.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
+      itemBuilder: (context, i) {
+        final o = list[i] as Map<String, dynamic>;
+        final addr = (o['customer_address'] ?? '').toString();
+        final phone = (o['customer_phone'] ?? '').toString().replaceAll(RegExp(r'\D'), '');
+        return AdminCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text((o['invoice_number'] ?? '#').toString(), style: const TextStyle(fontWeight: FontWeight.bold, color: AdminColors.indigo)),
+              Text('${o['customer_name']} • $addr', style: const TextStyle(fontSize: 13)),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: () => _openUrl('https://api.whatsapp.com/send?phone=$phone&text=Halo%20${Uri.encodeComponent((o['customer_name'] ?? '').toString())}'),
+                    icon: const Icon(Icons.chat, size: 16),
+                    label: const Text('WhatsApp'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () => _openUrl('https://www.google.com/maps/dir/?api=1&destination=${Uri.encodeComponent(addr)}'),
+                    icon: const Icon(Icons.map, size: 16),
+                    label: const Text('Maps'),
+                  ),
+                  if (o['status'] == 'siap')
+                    ElevatedButton.icon(
+                      onPressed: () => _uploadProof(context, o),
+                      style: ElevatedButton.styleFrom(backgroundColor: AdminColors.indigo, foregroundColor: Colors.white),
+                      icon: const Icon(Icons.camera_alt, size: 16),
+                      label: const Text('Upload Bukti'),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}

@@ -1,8 +1,16 @@
-// Penghubung REST API Laravel KasirCuci (konversi dari frontend/src/services/index.js).
+// Penghubung REST API Laravel KasirCuci lengkap (Auth, Kasir, Kurir, Admin).
 import 'dart:convert';
 import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+
+class ApiException implements Exception {
+  final int statusCode;
+  final String message;
+  ApiException(this.statusCode, this.message);
+  @override
+  String toString() => message;
+}
 
 class ApiService {
   static const String baseUrl = 'https://cuci-kasir-168o.vercel.app/api';
@@ -34,7 +42,7 @@ class ApiService {
   static Map<String, dynamic> _decode(http.Response res) {
     final body = res.body.isEmpty ? <String, dynamic>{} : jsonDecode(res.body) as Map<String, dynamic>;
     if (res.statusCode >= 200 && res.statusCode < 300) return body;
-    throw Exception(body['message'] ?? 'Permintaan gagal (${res.statusCode})');
+    throw ApiException(res.statusCode, (body['message'] ?? 'Permintaan gagal (${res.statusCode})').toString());
   }
 
   // ---------- AUTH ----------
@@ -49,6 +57,55 @@ class ApiService {
     return data;
   }
 
+  static Future<Map<String, dynamic>> registerAdmin({
+    required String name,
+    required String email,
+    required String phone,
+    required String password,
+  }) async {
+    final res = await http.post(
+      Uri.parse('$baseUrl/auth/register'),
+      headers: await _headers(),
+      body: jsonEncode({
+        'name': name.trim(),
+        'email': email.trim(),
+        'phone': phone.trim(),
+        'password': password,
+        'password_confirmation': password,
+      }),
+    );
+    final data = _decode(res);
+    if (data['access_token'] != null) await setToken(data['access_token'].toString());
+    return data;
+  }
+
+  static Future<Map<String, dynamic>> sendResetCode(String email) async {
+    final res = await http.post(
+      Uri.parse('$baseUrl/auth/forgot-password'),
+      headers: await _headers(),
+      body: jsonEncode({'email': email.trim()}),
+    );
+    return _decode(res);
+  }
+
+  static Future<Map<String, dynamic>> resetPassword({
+    required String email,
+    required String code,
+    required String password,
+  }) async {
+    final res = await http.post(
+      Uri.parse('$baseUrl/auth/reset-password'),
+      headers: await _headers(),
+      body: jsonEncode({
+        'email': email.trim(),
+        'code': code.trim(),
+        'password': password,
+        'password_confirmation': password,
+      }),
+    );
+    return _decode(res);
+  }
+
   static Future<Map<String, dynamic>> loginKasir(String code) async {
     final res = await http.post(
       Uri.parse('$baseUrl/auth/cashier-login'),
@@ -60,6 +117,11 @@ class ApiService {
     return data;
   }
 
+  static Future<Map<String, dynamic>> me() async {
+    final res = await http.get(Uri.parse('$baseUrl/auth/me'), headers: await _headers(jsonBody: false));
+    return (_decode(res)['data'] as Map<String, dynamic>?) ?? {};
+  }
+
   static Future<void> logout() async {
     try {
       await http.post(Uri.parse('$baseUrl/auth/logout'), headers: await _headers());
@@ -68,12 +130,11 @@ class ApiService {
     }
   }
 
-  // ---------- SETTINGS (ADMIN & KASIR) ----------
+  // ---------- SETTINGS ----------
   static Future<Map<String, dynamic>> getSettings({bool admin = false}) async {
     final path = admin ? '/admin/settings' : '/settings';
     final res = await http.get(Uri.parse('$baseUrl$path'), headers: await _headers(jsonBody: false));
-    final data = _decode(res);
-    return (data['data'] as Map<String, dynamic>?) ?? {};
+    return (_decode(res)['data'] as Map<String, dynamic>?) ?? {};
   }
 
   static Future<Map<String, dynamic>> updateAdminSettings(Map<String, dynamic> payload) async {
@@ -82,24 +143,35 @@ class ApiService {
       headers: await _headers(),
       body: jsonEncode(payload),
     );
-    final data = _decode(res);
-    return (data['data'] as Map<String, dynamic>?) ?? {};
+    return (_decode(res)['data'] as Map<String, dynamic>?) ?? {};
   }
 
   static Future<String?> uploadStoreLogo(File imageFile) async {
     final req = http.MultipartRequest('POST', Uri.parse('$baseUrl/admin/settings/logo'));
     req.headers.addAll(await _headers(jsonBody: false));
     req.files.add(await http.MultipartFile.fromPath('logo', imageFile.path));
-    final streamed = await req.send();
-    final res = await http.Response.fromStream(streamed);
+    final res = await http.Response.fromStream(await req.send());
     final data = _decode(res);
     final inner = data['data'] as Map<String, dynamic>?;
     return (inner?['logo_data'] ?? data['url'])?.toString();
   }
 
-  // ---------- CATALOG & ORDERS (KASIR) ----------
+  // ---------- KASIR: CATALOG, ORDERS, DELIVERY ----------
+  static Future<Map<String, dynamic>?> lookupCustomer(String phone) async {
+    final res = await http.get(
+      Uri.parse('$baseUrl/customers/lookup?phone=${Uri.encodeComponent(phone)}'),
+      headers: await _headers(jsonBody: false),
+    );
+    return _decode(res)['data'] as Map<String, dynamic>?;
+  }
+
   static Future<List<dynamic>> listServices() async {
     final res = await http.get(Uri.parse('$baseUrl/services'), headers: await _headers(jsonBody: false));
+    return (_decode(res)['data'] as List<dynamic>?) ?? [];
+  }
+
+  static Future<List<dynamic>> listCategories() async {
+    final res = await http.get(Uri.parse('$baseUrl/categories'), headers: await _headers(jsonBody: false));
     return (_decode(res)['data'] as List<dynamic>?) ?? [];
   }
 
@@ -129,5 +201,72 @@ class ApiService {
       body: jsonEncode({'status': status}),
     );
     return (_decode(res)['data'] as Map<String, dynamic>?) ?? {};
+  }
+
+  static Future<Map<String, dynamic>> assignCourier(String orderId, String courierId) async {
+    final res = await http.patch(
+      Uri.parse('$baseUrl/orders/$orderId/assign-courier'),
+      headers: await _headers(),
+      body: jsonEncode({'courier_id': courierId}),
+    );
+    return (_decode(res)['data'] as Map<String, dynamic>?) ?? {};
+  }
+
+  static Future<Map<String, dynamic>> uploadDeliveryProof({
+    required String orderId,
+    required String receivedBy,
+    required File receiptPhoto,
+    File? paymentPhoto,
+    bool codPaid = false,
+  }) async {
+    final req = http.MultipartRequest('POST', Uri.parse('$baseUrl/deliveries/$orderId/proof'));
+    req.headers.addAll(await _headers(jsonBody: false));
+    req.fields['received_by'] = receivedBy;
+    req.fields['cod_paid'] = codPaid ? '1' : '0';
+    req.files.add(await http.MultipartFile.fromPath('receipt_photo', receiptPhoto.path));
+    if (paymentPhoto != null) {
+      req.files.add(await http.MultipartFile.fromPath('payment_photo', paymentPhoto.path));
+    }
+    final res = await http.Response.fromStream(await req.send());
+    return (_decode(res)['data'] as Map<String, dynamic>?) ?? {};
+  }
+
+  // ---------- ADMIN: DASHBOARD, SERVICES, USERS ----------
+  static Future<Map<String, dynamic>> getAdminDashboard() async {
+    final res = await http.get(Uri.parse('$baseUrl/admin/dashboard'), headers: await _headers(jsonBody: false));
+    return (_decode(res)['data'] as Map<String, dynamic>?) ?? {};
+  }
+
+  static Future<List<dynamic>> listAdminUsers() async {
+    final res = await http.get(Uri.parse('$baseUrl/admin/users'), headers: await _headers(jsonBody: false));
+    return (_decode(res)['data'] as List<dynamic>?) ?? [];
+  }
+
+  static Future<Map<String, dynamic>> createAdminUser(Map<String, dynamic> payload) async {
+    final res = await http.post(
+      Uri.parse('$baseUrl/admin/users'),
+      headers: await _headers(),
+      body: jsonEncode(payload),
+    );
+    return (_decode(res)['data'] as Map<String, dynamic>?) ?? {};
+  }
+
+  static Future<void> deleteAdminUser(String id) async {
+    final res = await http.delete(Uri.parse('$baseUrl/admin/users/$id'), headers: await _headers(jsonBody: false));
+    _decode(res);
+  }
+
+  static Future<Map<String, dynamic>> createService(Map<String, dynamic> payload) async {
+    final res = await http.post(
+      Uri.parse('$baseUrl/admin/services'),
+      headers: await _headers(),
+      body: jsonEncode(payload),
+    );
+    return (_decode(res)['data'] as Map<String, dynamic>?) ?? {};
+  }
+
+  static Future<void> deleteService(String id) async {
+    final res = await http.delete(Uri.parse('$baseUrl/admin/services/$id'), headers: await _headers(jsonBody: false));
+    _decode(res);
   }
 }

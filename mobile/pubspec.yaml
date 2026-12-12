@@ -1,5 +1,5 @@
 name: kasircuci_mobile
-description: "KasirCuci Mobile (Flutter) — Modul Pengaturan Admin, State Pusat & API Service."
+description: "KasirCuci Mobile (Flutter) — Aplikasi POS Laundry & Panel Admin lengkap."
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -12,6 +12,7 @@ dependencies:
   http: ^1.2.2
   shared_preferences: ^2.3.2
   image_picker: ^1.1.2
+  url_launcher: ^6.3.1
 
 dev_dependencies:
   flutter_test:
