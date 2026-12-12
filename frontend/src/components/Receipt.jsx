@@ -167,7 +167,7 @@ export default function Receipt({ order, printable }) {
       </div>
 
       <div className="text-center text-[10px] text-slate-400">
-        Powered by KasirCuci
+        {order?.outlet?.footer || 'Powered by KasirCuci'}
       </div>
     </div>
   )
