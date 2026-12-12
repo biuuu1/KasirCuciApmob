@@ -137,7 +137,15 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: _openResetPassword,
+                      child: const Text('Lupa kata sandi?'),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
                   AdminPrimaryButton(
                     label: locked
                         ? 'Diblokir sementara ($_secondsLeft dtk)'
@@ -168,5 +176,60 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
         ),
       ),
     );
+  }
+
+  Future<void> _openResetPassword() async {
+    final emailCtrl = TextEditingController(text: _emailCtrl.text.trim());
+    final codeCtrl = TextEditingController();
+    final newPwCtrl = TextEditingController();
+    int step = 1;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          title: const Text('Reset Kata Sandi Admin'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(controller: emailCtrl, decoration: adminInputDecoration('Email Admin')),
+              if (step == 2) ...[
+                const SizedBox(height: 10),
+                TextField(controller: codeCtrl, decoration: adminInputDecoration('Kode OTP 6 Digit')),
+                const SizedBox(height: 10),
+                TextField(controller: newPwCtrl, obscureText: true, decoration: adminInputDecoration('Kata Sandi Baru')),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
+            ElevatedButton(
+              onPressed: () async {
+                try {
+                  if (step == 1) {
+                    await ApiService.sendResetCode(emailCtrl.text);
+                    setDlg(() => step = 2);
+                    if (mounted) showAdminToast(context, 'Kode OTP dikirim ke email.');
+                  } else {
+                    await ApiService.resetPassword(
+                      email: emailCtrl.text,
+                      code: codeCtrl.text,
+                      password: newPwCtrl.text,
+                    );
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    if (mounted) showAdminToast(context, 'Kata sandi berhasil diperbarui.');
+                  }
+                } catch (e) {
+                  if (mounted) showAdminToast(context, e.toString(), isError: true);
+                }
+              },
+              child: Text(step == 1 ? 'Kirim OTP' : 'Simpan Sandi'),
+            ),
+          ],
+        ),
+      ),
+    );
+    emailCtrl.dispose();
+    codeCtrl.dispose();
+    newPwCtrl.dispose();
   }
 }

@@ -7,6 +7,7 @@ import 'admin/pages/admin_register_page.dart';
 import 'context/app_context.dart';
 import 'pages/kasir_shell_page.dart';
 import 'pages/role_select_page.dart';
+import 'services/api_service.dart';
 
 void main() {
   runApp(const KasirCuciApp());
@@ -26,6 +27,34 @@ class _KasirCuciAppState extends State<KasirCuciApp> {
   final _adminAuth = AdminAuth();
   final _adminStore = AdminStore();
   _RouteView _view = _RouteView.roleSelect;
+  bool _restoring = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _restoreSession();
+  }
+
+  Future<void> _restoreSession() async {
+    try {
+      final token = await ApiService.getToken();
+      if (token != null && token.isNotEmpty) {
+        final me = await ApiService.me();
+        final role = me['role']?.toString();
+        if (role == 'admin') {
+          _adminAuth.user = me;
+          _view = _RouteView.adminHome;
+        } else if (role == 'kasir') {
+          _appContext.session = me;
+          _view = _RouteView.kasir;
+        }
+      }
+    } catch (_) {
+      await ApiService.setToken(null);
+    } finally {
+      if (mounted) setState(() => _restoring = false);
+    }
+  }
 
   Widget _buildBody() {
     switch (_view) {
@@ -70,7 +99,9 @@ class _KasirCuciAppState extends State<KasirCuciApp> {
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF4F46E5)),
         useMaterial3: true,
       ),
-      home: _buildBody(),
+      home: _restoring
+          ? const Scaffold(body: Center(child: CircularProgressIndicator()))
+          : _buildBody(),
     );
   }
 }

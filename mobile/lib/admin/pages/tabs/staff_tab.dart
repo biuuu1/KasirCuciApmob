@@ -51,6 +51,44 @@ class _StaffTabState extends State<StaffTab> {
     }
   }
 
+  Future<void> _addCashier() async {
+    final nameCtrl = TextEditingController();
+    final phoneCtrl = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Tambah Akun Kasir'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(controller: nameCtrl, decoration: adminInputDecoration('Nama Kasir')),
+            const SizedBox(height: 10),
+            TextField(controller: phoneCtrl, keyboardType: TextInputType.phone, decoration: adminInputDecoration('No. WhatsApp')),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Batal')),
+          ElevatedButton(onPressed: () => Navigator.pop(context, true), child: const Text('Buat Akun')),
+        ],
+      ),
+    );
+    if (ok == true && nameCtrl.text.trim().isNotEmpty) {
+      try {
+        await ApiService.createAdminUser({
+          'name': nameCtrl.text.trim(),
+          'phone': phoneCtrl.text.trim(),
+          'role': 'kasir',
+        });
+        if (mounted) showAdminToast(context, 'Akun kasir berhasil dibuat.');
+        _load();
+      } catch (e) {
+        if (mounted) showAdminToast(context, e.toString(), isError: true);
+      }
+    }
+    nameCtrl.dispose();
+    phoneCtrl.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_loading) return const Center(child: CircularProgressIndicator());
@@ -80,6 +118,8 @@ class _StaffTabState extends State<StaffTab> {
           ),
         ),
         const SizedBox(height: 12),
+        AdminPrimaryButton(label: '+ Tambah Kasir Baru', onPressed: _addCashier),
+        const SizedBox(height: 12),
         ..._users.map((u) => Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: AdminCard(
@@ -91,8 +131,25 @@ class _StaffTabState extends State<StaffTab> {
                       ? IconButton(
                           icon: const Icon(Icons.delete_outline, color: Colors.red),
                           onPressed: () async {
-                            await ApiService.deleteAdminUser(u['id'].toString());
-                            _load();
+                            final ok = await showDialog<bool>(
+                              context: context,
+                              builder: (_) => AlertDialog(
+                                title: const Text('Hapus Kasir?'),
+                                content: Text('Yakin ingin menghapus akun kasir "${u['name']}"?'),
+                                actions: [
+                                  TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Batal')),
+                                  ElevatedButton(
+                                    onPressed: () => Navigator.pop(context, true),
+                                    style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
+                                    child: const Text('Hapus'),
+                                  ),
+                                ],
+                              ),
+                            );
+                            if (ok == true) {
+                              await ApiService.deleteAdminUser(u['id'].toString());
+                              _load();
+                            }
                           },
                         )
                       : null,

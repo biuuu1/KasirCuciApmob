@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../admin/components/admin_ui.dart';
 import '../context/app_context.dart';
 import '../services/api_service.dart';
+import '../utils/brand.dart';
 
 class PosPage extends StatefulWidget {
   final AppContext app;
@@ -17,9 +18,10 @@ class _PosPageState extends State<PosPage> {
   final _nameCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
   final _addrCtrl = TextEditingController();
+  final _distCtrl = TextEditingController();
   final _noteCtrl = TextEditingController();
   final Map<String, double> _cart = {};
-  String _delivery = 'outlet';
+  String _delivery = 'ambil_sendiri';
   String _method = 'tunai';
   bool _express = false;
   bool _busy = false;
@@ -29,6 +31,7 @@ class _PosPageState extends State<PosPage> {
     _nameCtrl.dispose();
     _phoneCtrl.dispose();
     _addrCtrl.dispose();
+    _distCtrl.dispose();
     _noteCtrl.dispose();
     super.dispose();
   }
@@ -46,6 +49,38 @@ class _PosPageState extends State<PosPage> {
     } catch (_) {}
   }
 
+  Future<void> _editDecimalQty(Map<String, dynamic> service, double current) async {
+    final id = service['id'].toString();
+    final ctrl = TextEditingController(text: current > 0 ? current.toString() : '');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: Text('Berat / Jumlah: ${service['name']}'),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: adminInputDecoration('Jumlah (${service['unit'] ?? 'kg'})', hint: 'Contoh: 2.75'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Batal')),
+          ElevatedButton(onPressed: () => Navigator.pop(context, true), child: const Text('Simpan')),
+        ],
+      ),
+    );
+    if (ok == true) {
+      final val = double.tryParse(ctrl.text.trim().replaceAll(',', '.')) ?? 0;
+      setState(() {
+        if (val >= 0.01) {
+          _cart[id] = val;
+        } else {
+          _cart.remove(id);
+        }
+      });
+    }
+    ctrl.dispose();
+  }
+
   int _totalAmount() {
     double sum = 0;
     for (final s in widget.app.services) {
@@ -54,7 +89,47 @@ class _PosPageState extends State<PosPage> {
       if (qty > 0) sum += qty * ((s['price'] as num?)?.toDouble() ?? 0);
     }
     if (_express) sum += 5000;
+    if (_delivery == 'antar_jemput') sum += 10000;
     return sum.round();
+  }
+
+  void _showReceiptDialog(String customerName, int total, String method, String delivery) {
+    showDialog(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.receipt_long, color: AdminColors.indigo),
+            SizedBox(width: 8),
+            Text('Nota Transaksi', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              (widget.app.outlet['name'] ?? Brand.appName).toString().toUpperCase(),
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontWeight: FontWeight.bold, fontFamily: 'monospace'),
+            ),
+            const Divider(),
+            Text('Pelanggan: $customerName', style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
+            Text('Pengiriman: ${delivery == 'antar_jemput' ? 'Antar Kurir' : 'Ambil di Outlet'}', style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
+            Text('Pembayaran: ${method.toUpperCase()}', style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
+            const Divider(),
+            Text('TOTAL: Rp $total', style: const TextStyle(fontWeight: FontWeight.bold, fontFamily: 'monospace', fontSize: 14)),
+            if ((widget.app.outlet['footer'] ?? '').toString().isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(widget.app.outlet['footer'].toString(), textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, fontFamily: 'monospace')),
+            ],
+          ],
+        ),
+        actions: [
+          ElevatedButton(onPressed: () => Navigator.pop(context), child: const Text('Tutup')),
+        ],
+      ),
+    );
   }
 
   Future<void> _checkout() async {
@@ -66,19 +141,31 @@ class _PosPageState extends State<PosPage> {
       showAdminToast(context, 'Lengkapi nama, No. WA, dan minimal 1 layanan.', isError: true);
       return;
     }
+    final maxRadius = (widget.app.outlet['maxDeliveryRadiusKm'] as num?)?.toDouble() ?? 5.0;
+    if (_delivery == 'antar_jemput') {
+      final dist = double.tryParse(_distCtrl.text.trim().replaceAll(',', '.')) ?? 0;
+      if (dist > maxRadius) {
+        showAdminToast(context, 'Jarak pengantaran ($dist km) melebihi batas maksimal $maxRadius km dari Admin.', isError: true);
+        return;
+      }
+    }
     setState(() => _busy = true);
     try {
+      final customerName = _nameCtrl.text.trim();
+      final total = _totalAmount();
+      final method = _method;
+      final delivery = _delivery;
       final items = _cart.entries
           .where((e) => e.value > 0)
           .map((e) => {'product_id': int.tryParse(e.key) ?? e.key, 'quantity': e.value})
           .toList();
       await widget.app.createOrder({
-        'customer_name': _nameCtrl.text.trim(),
+        'customer_name': customerName,
         'customer_phone': _phoneCtrl.text.trim(),
         'customer_address': _addrCtrl.text.trim(),
-        'delivery_type': _delivery,
-        'payment_method': _method,
-        'payment_status': _method == 'nanti' ? 'belum_lunas' : 'lunas',
+        'delivery_type': delivery,
+        'payment_method': method,
+        'payment_status': method == 'nanti' ? 'belum_lunas' : 'lunas',
         'is_express': _express,
         'notes': _noteCtrl.text.trim(),
         'items': items,
@@ -89,10 +176,12 @@ class _PosPageState extends State<PosPage> {
         _nameCtrl.clear();
         _phoneCtrl.clear();
         _addrCtrl.clear();
+        _distCtrl.clear();
         _noteCtrl.clear();
         _express = false;
       });
       showAdminToast(context, 'Transaksi berhasil disimpan!');
+      _showReceiptDialog(customerName, total, method, delivery);
     } catch (e) {
       if (mounted) showAdminToast(context, e.toString(), isError: true);
     } finally {
@@ -103,6 +192,7 @@ class _PosPageState extends State<PosPage> {
   @override
   Widget build(BuildContext context) {
     final total = _totalAmount();
+    final maxRadius = widget.app.outlet['maxDeliveryRadiusKm'] ?? 5;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -127,23 +217,29 @@ class _PosPageState extends State<PosPage> {
                   Expanded(
                     child: ChoiceChip(
                       label: const Text('Ambil di Outlet'),
-                      selected: _delivery == 'outlet',
-                      onSelected: (_) => setState(() => _delivery = 'outlet'),
+                      selected: _delivery == 'ambil_sendiri',
+                      onSelected: (_) => setState(() => _delivery = 'ambil_sendiri'),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: ChoiceChip(
-                      label: const Text('Antar Kurir'),
-                      selected: _delivery == 'kurir',
-                      onSelected: (_) => setState(() => _delivery = 'kurir'),
+                      label: const Text('Antar Kurir (+Rp 10rb)'),
+                      selected: _delivery == 'antar_jemput',
+                      onSelected: (_) => setState(() => _delivery = 'antar_jemput'),
                     ),
                   ),
                 ],
               ),
-              if (_delivery == 'kurir') ...[
+              if (_delivery == 'antar_jemput') ...[
                 const SizedBox(height: 10),
                 TextField(controller: _addrCtrl, decoration: adminInputDecoration('Alamat Pengantaran')),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _distCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: adminInputDecoration('Jarak Antar (km)', hint: 'Maksimal $maxRadius km dari Admin'),
+                ),
               ],
             ],
           ),
@@ -153,7 +249,7 @@ class _PosPageState extends State<PosPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const SectionHeader(number: 2, title: 'Pilih Layanan', subtitle: 'Tambah kg / satuan ke keranjang'),
+              const SectionHeader(number: 2, title: 'Pilih Layanan', subtitle: 'Ketuk angka untuk input desimal (misal 2.75 kg)'),
               const SizedBox(height: 10),
               if (widget.app.services.isEmpty)
                 const Text('Belum ada layanan.', style: TextStyle(color: AdminColors.slate500))
@@ -163,6 +259,7 @@ class _PosPageState extends State<PosPage> {
                   final qty = _cart[id] ?? 0;
                   return ListTile(
                     contentPadding: EdgeInsets.zero,
+                    onTap: () => _editDecimalQty(s as Map<String, dynamic>, qty),
                     title: Text(s['name'].toString(), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                     subtitle: Text('Rp ${s['price']} / ${s['unit'] ?? 'kg'}', style: const TextStyle(fontSize: 12)),
                     trailing: Row(
@@ -172,7 +269,16 @@ class _PosPageState extends State<PosPage> {
                           icon: const Icon(Icons.remove_circle_outline),
                           onPressed: qty > 0 ? () => setState(() => _cart[id] = (qty - 1).clamp(0, 999)) : null,
                         ),
-                        Text(qty.toStringAsFixed(qty % 1 == 0 ? 0 : 1), style: const TextStyle(fontWeight: FontWeight.bold)),
+                        InkWell(
+                          onTap: () => _editDecimalQty(s as Map<String, dynamic>, qty),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                            child: Text(
+                              qty % 1 == 0 ? qty.toStringAsFixed(0) : qty.toStringAsFixed(2),
+                              style: const TextStyle(fontWeight: FontWeight.bold, color: AdminColors.indigo),
+                            ),
+                          ),
+                        ),
                         IconButton(
                           icon: const Icon(Icons.add_circle_outline, color: AdminColors.indigo),
                           onPressed: () => setState(() => _cart[id] = qty + 1),

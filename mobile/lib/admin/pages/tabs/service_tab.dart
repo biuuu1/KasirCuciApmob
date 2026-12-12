@@ -90,8 +90,25 @@ class _ServiceTabState extends State<ServiceTab> {
                   trailing: IconButton(
                     icon: const Icon(Icons.delete_outline, color: Colors.red),
                     onPressed: () async {
-                      await ApiService.deleteService(s['id'].toString());
-                      _load();
+                      final ok = await showDialog<bool>(
+                        context: context,
+                        builder: (_) => AlertDialog(
+                          title: const Text('Hapus Layanan?'),
+                          content: Text('Yakin ingin menghapus layanan "${s['name']}"?'),
+                          actions: [
+                            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Batal')),
+                            ElevatedButton(
+                              onPressed: () => Navigator.pop(context, true),
+                              style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
+                              child: const Text('Hapus'),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (ok == true) {
+                        await ApiService.deleteService(s['id'].toString());
+                        _load();
+                      }
                     },
                   ),
                 ),

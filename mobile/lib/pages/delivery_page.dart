@@ -12,10 +12,12 @@ class DeliveryPage extends StatelessWidget {
 
   const DeliveryPage({super.key, required this.app});
 
-  Future<void> _openUrl(String url) async {
+  Future<void> _openUrl(BuildContext context, String url) async {
     final uri = Uri.parse(url);
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } else if (context.mounted) {
+      showAdminToast(context, 'Tidak dapat membuka tautan eksternal.', isError: true);
     }
   }
 
@@ -41,7 +43,7 @@ class DeliveryPage extends StatelessWidget {
     if (!app.isLoggedIn) {
       return const Center(child: Text('Silakan login kasir untuk melihat pengantaran.'));
     }
-    final list = app.orders.where((o) => o['delivery_type'] == 'kurir' && o['status'] != 'batal').toList();
+    final list = app.orders.where((o) => o['delivery_type'] == 'antar_jemput' && o['status'] != 'batal').toList();
     if (list.isEmpty) {
       return const Center(child: Text('Belum ada pesanan antar kurir.'));
     }
@@ -64,12 +66,12 @@ class DeliveryPage extends StatelessWidget {
                 spacing: 8,
                 children: [
                   OutlinedButton.icon(
-                    onPressed: () => _openUrl('https://api.whatsapp.com/send?phone=$phone&text=Halo%20${Uri.encodeComponent((o['customer_name'] ?? '').toString())}'),
+                    onPressed: () => _openUrl(context, 'https://api.whatsapp.com/send?phone=$phone&text=Halo%20${Uri.encodeComponent((o['customer_name'] ?? '').toString())}'),
                     icon: const Icon(Icons.chat, size: 16),
                     label: const Text('WhatsApp'),
                   ),
                   OutlinedButton.icon(
-                    onPressed: () => _openUrl('https://www.google.com/maps/dir/?api=1&destination=${Uri.encodeComponent(addr)}'),
+                    onPressed: () => _openUrl(context, 'https://www.google.com/maps/dir/?api=1&destination=${Uri.encodeComponent(addr)}'),
                     icon: const Icon(Icons.map, size: 16),
                     label: const Text('Maps'),
                   ),
