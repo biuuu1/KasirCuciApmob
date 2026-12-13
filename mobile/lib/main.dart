@@ -6,6 +6,7 @@ import 'admin/pages/admin_login_page.dart';
 import 'admin/pages/admin_register_page.dart';
 import 'context/app_context.dart';
 import 'pages/kasir_shell_page.dart';
+import 'pages/location_confirm_page.dart';
 import 'pages/role_select_page.dart';
 import 'services/api_service.dart';
 
@@ -13,7 +14,7 @@ void main() {
   runApp(const KasirCuciApp());
 }
 
-enum _RouteView { roleSelect, kasir, adminLogin, adminRegister, adminHome }
+enum _RouteView { roleSelect, kasir, adminLogin, adminRegister, locationConfirm, adminHome }
 
 class KasirCuciApp extends StatefulWidget {
   const KasirCuciApp({super.key});
@@ -71,15 +72,21 @@ class _KasirCuciAppState extends State<KasirCuciApp> {
       case _RouteView.adminLogin:
         return AdminLoginPage(
           auth: _adminAuth,
-          onSuccess: () => setState(() => _view = _RouteView.adminHome),
+          onSuccess: () => setState(() => _view = _RouteView.locationConfirm),
           onGoRegister: () => setState(() => _view = _RouteView.adminRegister),
           onBack: () => setState(() => _view = _RouteView.roleSelect),
         );
       case _RouteView.adminRegister:
         return AdminRegisterPage(
           auth: _adminAuth,
-          onSuccess: () => setState(() => _view = _RouteView.adminHome),
+          onSuccess: () => setState(() => _view = _RouteView.locationConfirm),
           onBack: () => setState(() => _view = _RouteView.adminLogin),
+        );
+      case _RouteView.locationConfirm:
+        return LocationConfirmPage(
+          role: 'admin',
+          label: 'Outlet Admin (${_adminAuth.user?['name'] ?? 'Admin'})',
+          onContinue: () => setState(() => _view = _RouteView.adminHome),
         );
       case _RouteView.adminHome:
         return AdminHomePage(
