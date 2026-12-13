@@ -38,7 +38,7 @@ class AppContext extends ChangeNotifier {
         'phone': s['outlet_phone'] ?? '',
         'logo': s['logo_data'],
         'footer': s['receipt_footer'] ?? '',
-        'maxDeliveryRadiusKm': (s['max_delivery_radius_km'] as num?)?.toInt() ?? 5,
+        'maxDeliveryRadiusKm': num.tryParse('${s['max_delivery_radius_km']}')?.toInt() ?? 5,
       };
       services = results[1] as List<dynamic>;
       couriers = results[2] as List<dynamic>;

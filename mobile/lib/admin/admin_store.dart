@@ -37,7 +37,7 @@ class AdminStore extends ChangeNotifier {
       logoUrl = s['logo_data']?.toString();
       receiptFooter = (s['receipt_footer'] ?? '').toString();
       if (s['max_delivery_radius_km'] != null) {
-        maxRadiusKm = (s['max_delivery_radius_km'] as num).toInt();
+        maxRadiusKm = num.tryParse('${s['max_delivery_radius_km']}')?.toInt() ?? 5;
       }
       if (s['ui_config'] is Map<String, dynamic>) {
         uiConfig = {...uiConfig, ...(s['ui_config'] as Map<String, dynamic>)};

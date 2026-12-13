@@ -86,7 +86,7 @@ class _PosPageState extends State<PosPage> {
     for (final s in widget.app.services) {
       final id = s['id'].toString();
       final qty = _cart[id] ?? 0;
-      if (qty > 0) sum += qty * ((s['price'] as num?)?.toDouble() ?? 0);
+      if (qty > 0) sum += qty * (double.tryParse('${s['price']}') ?? 0);
     }
     if (_express) sum += 5000;
     if (_delivery == 'antar_jemput') sum += 10000;
@@ -141,7 +141,7 @@ class _PosPageState extends State<PosPage> {
       showAdminToast(context, 'Lengkapi nama, No. WA, dan minimal 1 layanan.', isError: true);
       return;
     }
-    final maxRadius = (widget.app.outlet['maxDeliveryRadiusKm'] as num?)?.toDouble() ?? 5.0;
+    final maxRadius = double.tryParse('${widget.app.outlet['maxDeliveryRadiusKm']}') ?? 5.0;
     if (_delivery == 'antar_jemput') {
       final dist = double.tryParse(_distCtrl.text.trim().replaceAll(',', '.')) ?? 0;
       if (dist > maxRadius) {
