@@ -8,6 +8,7 @@ class AdminAuth extends ChangeNotifier {
 
   bool get isLoggedIn => user != null;
 
+  // Login Admin ke API Laravel dan simpan token JWT.
   Future<void> login(String email, String password) async {
     final data = await ApiService.loginAdmin(email, password);
     final u = data['user'] as Map<String, dynamic>?;
@@ -25,6 +26,7 @@ class AdminAuth extends ChangeNotifier {
     notifyListeners();
   }
 
+  // Registrasi akun Admin baru.
   Future<void> register({
     required String name,
     required String email,
@@ -41,6 +43,7 @@ class AdminAuth extends ChangeNotifier {
     notifyListeners();
   }
 
+  // Hapus token JWT dan kosongkan sesi Admin.
   Future<void> logout() async {
     await ApiService.logout();
     user = null;

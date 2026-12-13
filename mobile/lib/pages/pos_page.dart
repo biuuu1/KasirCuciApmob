@@ -36,6 +36,7 @@ class _PosPageState extends State<PosPage> {
     super.dispose();
   }
 
+  // Cari data pelanggan otomatis berdasarkan nomor WhatsApp.
   Future<void> _lookupCustomer() async {
     final phone = _phoneCtrl.text.trim();
     if (phone.length < 8) return;
@@ -49,6 +50,7 @@ class _PosPageState extends State<PosPage> {
     } catch (_) {}
   }
 
+  // Dialog input berat/jumlah desimal (misal 2.75 kg).
   Future<void> _editDecimalQty(Map<String, dynamic> service, double current) async {
     final id = service['id'].toString();
     final ctrl = TextEditingController(text: current > 0 ? current.toString() : '');
@@ -81,6 +83,7 @@ class _PosPageState extends State<PosPage> {
     ctrl.dispose();
   }
 
+  // Hitung total biaya layanan + Express + ongkir kurir.
   int _totalAmount() {
     double sum = 0;
     for (final s in widget.app.services) {
@@ -132,6 +135,7 @@ class _PosPageState extends State<PosPage> {
     );
   }
 
+  // Validasi form, cek batas radius Admin, lalu kirim transaksi ke POST /orders.
   Future<void> _checkout() async {
     if (!widget.app.isLoggedIn) {
       showAdminToast(context, 'Silakan login kasir terlebih dahulu.', isError: true);

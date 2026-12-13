@@ -46,6 +46,7 @@ class _LocationConfirmPageState extends State<LocationConfirmPage> {
     super.dispose();
   }
 
+  // Ambil koordinat GPS otomatis dari perangkat/browser dengan fallback ke koordinat default.
   Future<void> _fetchLocation() async {
     setState(() {
       _locating = true;
@@ -86,6 +87,7 @@ class _LocationConfirmPageState extends State<LocationConfirmPage> {
     }
   }
 
+  // Terapkan koordinat yang diketik manual ke peta.
   void _applyManualCoords() {
     final la = double.tryParse(_latCtrl.text.trim().replaceAll(',', '.'));
     final ln = double.tryParse(_lngCtrl.text.trim().replaceAll(',', '.'));
@@ -97,6 +99,7 @@ class _LocationConfirmPageState extends State<LocationConfirmPage> {
     _mapCtrl.move(LatLng(_lat, _lng), 16);
   }
 
+  // Simpan koordinat ke penyimpanan internal (shared_preferences) lalu lanjut ke dashboard.
   Future<void> _saveAndContinue() async {
     _applyManualCoords();
     setState(() => _saving = true);

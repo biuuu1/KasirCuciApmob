@@ -10,6 +10,7 @@ import 'pages/location_confirm_page.dart';
 import 'pages/role_select_page.dart';
 import 'services/api_service.dart';
 
+// Entry point aplikasi Flutter KasirCuci Mobile.
 void main() {
   runApp(const KasirCuciApp());
 }
@@ -36,6 +37,7 @@ class _KasirCuciAppState extends State<KasirCuciApp> {
     _restoreSession();
   }
 
+  // Cek token JWT tersimpan saat aplikasi dibuka agar sesi Admin/Kasir otomatis pulih.
   Future<void> _restoreSession() async {
     try {
       final token = await ApiService.getToken();
@@ -57,6 +59,7 @@ class _KasirCuciAppState extends State<KasirCuciApp> {
     }
   }
 
+  // Menentukan halaman aktif berdasarkan state navigasi saat ini.
   Widget _buildBody() {
     switch (_view) {
       case _RouteView.roleSelect:
