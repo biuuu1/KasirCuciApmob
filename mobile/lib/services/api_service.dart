@@ -165,24 +165,32 @@ class ApiService {
     return _decode(res)['data'] as Map<String, dynamic>?;
   }
 
+  static List<dynamic> _extractList(dynamic raw) {
+    if (raw is List<dynamic>) return raw;
+    if (raw is Map<String, dynamic> && raw['data'] is List<dynamic>) {
+      return raw['data'] as List<dynamic>;
+    }
+    return [];
+  }
+
   static Future<List<dynamic>> listServices() async {
     final res = await http.get(Uri.parse('$baseUrl/services'), headers: await _headers(jsonBody: false));
-    return (_decode(res)['data'] as List<dynamic>?) ?? [];
+    return _extractList(_decode(res)['data']);
   }
 
   static Future<List<dynamic>> listCategories() async {
     final res = await http.get(Uri.parse('$baseUrl/categories'), headers: await _headers(jsonBody: false));
-    return (_decode(res)['data'] as List<dynamic>?) ?? [];
+    return _extractList(_decode(res)['data']);
   }
 
   static Future<List<dynamic>> listCouriers() async {
     final res = await http.get(Uri.parse('$baseUrl/couriers'), headers: await _headers(jsonBody: false));
-    return (_decode(res)['data'] as List<dynamic>?) ?? [];
+    return _extractList(_decode(res)['data']);
   }
 
   static Future<List<dynamic>> listOrders() async {
     final res = await http.get(Uri.parse('$baseUrl/orders'), headers: await _headers(jsonBody: false));
-    return (_decode(res)['data'] as List<dynamic>?) ?? [];
+    return _extractList(_decode(res)['data']);
   }
 
   static Future<Map<String, dynamic>> createOrder(Map<String, dynamic> payload) async {
@@ -244,7 +252,7 @@ class ApiService {
 
   static Future<List<dynamic>> listAdminUsers() async {
     final res = await http.get(Uri.parse('$baseUrl/admin/users'), headers: await _headers(jsonBody: false));
-    return (_decode(res)['data'] as List<dynamic>?) ?? [];
+    return _extractList(_decode(res)['data']);
   }
 
   static Future<Map<String, dynamic>> createAdminUser(Map<String, dynamic> payload) async {
