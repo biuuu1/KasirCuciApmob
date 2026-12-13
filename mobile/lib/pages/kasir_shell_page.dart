@@ -55,7 +55,6 @@ class _KasirShellPageState extends State<KasirShellPage> {
             backgroundColor: Colors.white,
             foregroundColor: AdminColors.slate900,
             elevation: 0,
-            leading: IconButton(icon: const Icon(Icons.swap_horiz), tooltip: 'Ganti Role', onPressed: widget.onSwitchRole),
             title: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

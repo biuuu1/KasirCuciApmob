@@ -71,12 +71,20 @@ class _PosPageState extends State<PosPage> {
     return 2 * r * math.asin(math.sqrt(a));
   }
 
-  // Buka peta untuk memilih titik pengantaran dan hitung jarak otomatis dengan batas radius.
+  // Buka peta untuk memilih titik pengantaran dan hitung jarak otomatis dengan batas radius terbaru dari Admin.
   Future<void> _pickDeliveryMap() async {
     final saved = await LocationStorage.getLoginLocation();
     final outletLat = double.tryParse('${saved?['lat']}') ?? -7.5592;
     final outletLng = double.tryParse('${saved?['lng']}') ?? 110.8561;
-    final maxRadius = double.tryParse('${widget.app.outlet['maxDeliveryRadiusKm']}') ?? 5.0;
+    var maxRadius = double.tryParse('${widget.app.outlet['maxDeliveryRadiusKm']}') ?? 5.0;
+    try {
+      final fresh = await ApiService.getSettings();
+      final r = double.tryParse('${fresh['max_delivery_radius_km']}');
+      if (r != null) {
+        maxRadius = r;
+        widget.app.outlet['maxDeliveryRadiusKm'] = r.toInt();
+      }
+    } catch (_) {}
     var picked = LatLng(outletLat, outletLng);
     if (!mounted) return;
     final ok = await showDialog<bool>(
