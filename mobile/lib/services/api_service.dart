@@ -245,9 +245,9 @@ class ApiService {
     req.headers.addAll(await _headers(jsonBody: false));
     req.fields['received_by'] = receivedBy;
     req.fields['cod_paid'] = codPaid ? '1' : '0';
-    req.files.add(http.MultipartFile.fromBytes('receipt_photo', receiptBytes, filename: receiptFilename));
+    req.files.add(http.MultipartFile.fromBytes('proof_image', receiptBytes, filename: receiptFilename));
     if (paymentBytes != null) {
-      req.files.add(http.MultipartFile.fromBytes('payment_photo', paymentBytes, filename: paymentFilename ?? 'payment.jpg'));
+      req.files.add(http.MultipartFile.fromBytes('payment_proof_image', paymentBytes, filename: paymentFilename ?? 'payment.jpg'));
     }
     final res = await http.Response.fromStream(await req.send());
     return (_decode(res)['data'] as Map<String, dynamic>?) ?? {};

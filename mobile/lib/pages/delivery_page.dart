@@ -21,7 +21,7 @@ class DeliveryPage extends StatelessWidget {
   }
 
   Future<void> _uploadProof(BuildContext context, Map<String, dynamic> order) async {
-    final picked = await ImagePicker().pickImage(source: ImageSource.camera, imageQuality: 80);
+    final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 80);
     if (picked == null) return;
     try {
       final bytes = await picked.readAsBytes();
@@ -55,7 +55,9 @@ class DeliveryPage extends StatelessWidget {
       itemBuilder: (context, i) {
         final o = list[i] as Map<String, dynamic>;
         final addr = (o['customer_address'] ?? '').toString();
-        final phone = (o['customer_phone'] ?? '').toString().replaceAll(RegExp(r'\D'), '');
+        var phone = (o['customer_phone'] ?? '').toString().replaceAll(RegExp(r'\D'), '');
+        if (phone.startsWith('0')) phone = '62${phone.substring(1)}';
+        if (!phone.startsWith('62') && phone.isNotEmpty) phone = '62$phone';
         return AdminCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

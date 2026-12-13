@@ -65,7 +65,7 @@ class _KasirCuciAppState extends State<KasirCuciApp> {
       case _RouteView.roleSelect:
         return RoleSelectPage(
           onSelectKasir: () => setState(() => _view = _RouteView.kasir),
-          onSelectAdmin: () => setState(() => _view = _adminAuth.isLoggedIn ? _RouteView.adminHome : _RouteView.adminLogin),
+          onSelectAdmin: () => setState(() => _view = _RouteView.adminHome),
         );
       case _RouteView.kasir:
         return KasirShellPage(
@@ -96,6 +96,8 @@ class _KasirCuciAppState extends State<KasirCuciApp> {
           auth: _adminAuth,
           store: _adminStore,
           onLogout: () => setState(() => _view = _RouteView.roleSelect),
+          onBack: () => setState(() => _view = _RouteView.roleSelect),
+          onGoLogin: () => setState(() => _view = _RouteView.adminLogin),
         );
     }
   }

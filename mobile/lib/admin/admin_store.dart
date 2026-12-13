@@ -63,8 +63,9 @@ class AdminStore extends ChangeNotifier {
 
   Future<void> saveLogo(Uint8List bytes, String filename) async {
     final url = await ApiService.uploadStoreLogo(bytes, filename);
-    logoUrl = url;
+    if (url != null && url.isNotEmpty) logoUrl = url;
     notifyListeners();
+    await loadSettings();
   }
 
   Future<void> removeLogo() async {

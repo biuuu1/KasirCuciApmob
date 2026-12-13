@@ -53,10 +53,9 @@ class _StaffTabState extends State<StaffTab> {
 
   Future<void> _addStaff(String role) async {
     final nameCtrl = TextEditingController();
-    final emailCtrl = TextEditingController();
     final phoneCtrl = TextEditingController();
-    final pwCtrl = TextEditingController();
-    final label = role == 'kasir' ? 'Kasir' : 'Kurir';
+    final isKasir = role == 'kasir';
+    final label = isKasir ? 'Kasir' : 'Kurir';
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
@@ -66,12 +65,10 @@ class _StaffTabState extends State<StaffTab> {
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(controller: nameCtrl, decoration: adminInputDecoration('Nama $label')),
-              const SizedBox(height: 10),
-              TextField(controller: emailCtrl, keyboardType: TextInputType.emailAddress, decoration: adminInputDecoration('Email $label')),
-              const SizedBox(height: 10),
-              TextField(controller: phoneCtrl, keyboardType: TextInputType.phone, decoration: adminInputDecoration('No. WhatsApp')),
-              const SizedBox(height: 10),
-              TextField(controller: pwCtrl, obscureText: true, decoration: adminInputDecoration('Kata Sandi (min 6)')),
+              if (!isKasir) ...[
+                const SizedBox(height: 10),
+                TextField(controller: phoneCtrl, keyboardType: TextInputType.phone, decoration: adminInputDecoration('No. WhatsApp')),
+              ],
             ],
           ),
         ),
@@ -81,13 +78,14 @@ class _StaffTabState extends State<StaffTab> {
         ],
       ),
     );
-    if (ok == true && nameCtrl.text.trim().isNotEmpty && emailCtrl.text.trim().isNotEmpty && pwCtrl.text.length >= 6) {
+    if (ok == true && nameCtrl.text.trim().isNotEmpty) {
+      final ts = DateTime.now().millisecondsSinceEpoch;
       try {
         await ApiService.createAdminUser({
           'name': nameCtrl.text.trim(),
-          'email': emailCtrl.text.trim(),
-          'phone': phoneCtrl.text.trim(),
-          'password': pwCtrl.text,
+          'email': '$role.$ts@kasircuci.local',
+          if (!isKasir) 'phone': phoneCtrl.text.trim(),
+          'password': '${role}123456',
           'role': role,
         });
         if (mounted) showAdminToast(context, 'Akun $label berhasil dibuat.');
@@ -97,9 +95,7 @@ class _StaffTabState extends State<StaffTab> {
       }
     }
     nameCtrl.dispose();
-    emailCtrl.dispose();
     phoneCtrl.dispose();
-    pwCtrl.dispose();
   }
 
   Future<void> _deleteStaff(Map<String, dynamic> u) async {
