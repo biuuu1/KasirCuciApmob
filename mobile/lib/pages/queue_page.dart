@@ -1,5 +1,7 @@
 // Halaman Antrean Cucian FIFO (konversi dari frontend/src/pages/Queue.jsx).
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 import '../admin/components/admin_ui.dart';
 import '../context/app_context.dart';
 import '../services/api_service.dart';
@@ -48,26 +50,54 @@ class _QueuePageState extends State<QueuePage> {
     final nameCtrl = TextEditingController(text: (o['customer_name'] ?? '').toString());
     final addrCtrl = TextEditingController(text: (o['customer_address'] ?? '').toString());
     final noteCtrl = TextEditingController(text: (o['delivery_notes'] ?? '').toString());
+    var picked = LatLng(
+      double.tryParse('${o['latitude']}') ?? -7.5592,
+      double.tryParse('${o['longitude']}') ?? 110.8561,
+    );
+    final isDelivery = o['delivery_type'] == 'antar_jemput';
     final ok = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
-        title: Text('Edit ${o['invoice_number'] ?? 'Pesanan'}'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(controller: nameCtrl, decoration: adminInputDecoration('Nama Pelanggan')),
-              const SizedBox(height: 10),
-              TextField(controller: addrCtrl, decoration: adminInputDecoration('Alamat')),
-              const SizedBox(height: 10),
-              TextField(controller: noteCtrl, decoration: adminInputDecoration('Catatan')),
-            ],
+      builder: (_) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          title: Text('Edit ${o['invoice_number'] ?? 'Pesanan'}'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(controller: nameCtrl, decoration: adminInputDecoration('Nama Pelanggan')),
+                const SizedBox(height: 10),
+                TextField(controller: addrCtrl, decoration: adminInputDecoration('Alamat')),
+                const SizedBox(height: 10),
+                TextField(controller: noteCtrl, decoration: adminInputDecoration('Catatan')),
+                if (isDelivery) ...[
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: 300,
+                    height: 180,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: FlutterMap(
+                        options: MapOptions(
+                          initialCenter: picked,
+                          initialZoom: 15,
+                          onTap: (_, pt) => setDlg(() => picked = pt),
+                        ),
+                        children: [
+                          TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', userAgentPackageName: 'com.example.kasircuci_mobile'),
+                          MarkerLayer(markers: [Marker(point: picked, width: 34, height: 34, child: const Icon(Icons.location_on, color: Colors.red, size: 32))]),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+            ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Simpan')),
+          ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Batal')),
-          ElevatedButton(onPressed: () => Navigator.pop(context, true), child: const Text('Simpan')),
-        ],
       ),
     );
     if (ok == true && nameCtrl.text.trim().isNotEmpty) {
@@ -77,6 +107,8 @@ class _QueuePageState extends State<QueuePage> {
           'customer_name': nameCtrl.text.trim(),
           'customer_address': addrCtrl.text.trim(),
           'delivery_notes': noteCtrl.text.trim(),
+          if (isDelivery) 'latitude': picked.latitude,
+          if (isDelivery) 'longitude': picked.longitude,
         });
         await widget.app.refreshOrders();
         if (mounted) showAdminToast(context, 'Transaksi berhasil diperbarui.');

@@ -48,11 +48,15 @@ class _PosPageState extends State<PosPage> {
     try {
       final c = await ApiService.lookupCustomer(phone);
       if (c != null && mounted) {
-        setState(() {
-          _nameCtrl.text = (c['name'] ?? '').toString();
-          if (c['address'] != null) _addrCtrl.text = c['address'].toString();
-        });
-        showAdminToast(context, 'Data pelanggan ditemukan otomatis.');
+        final foundName = (c['customer_name'] ?? c['name'] ?? '').toString();
+        final foundAddr = (c['customer_address'] ?? c['address'] ?? '').toString();
+        if (foundName.isNotEmpty) {
+          setState(() {
+            _nameCtrl.text = foundName;
+            if (foundAddr.isNotEmpty) _addrCtrl.text = foundAddr;
+          });
+          showAdminToast(context, 'Data pelanggan ditemukan: $foundName');
+        }
       }
     } catch (_) {}
   }
@@ -67,41 +71,62 @@ class _PosPageState extends State<PosPage> {
     return 2 * r * math.asin(math.sqrt(a));
   }
 
-  // Buka peta untuk memilih titik pengantaran dan hitung jarak otomatis.
+  // Buka peta untuk memilih titik pengantaran dan hitung jarak otomatis dengan batas radius.
   Future<void> _pickDeliveryMap() async {
     final saved = await LocationStorage.getLoginLocation();
     final outletLat = double.tryParse('${saved?['lat']}') ?? -7.5592;
     final outletLng = double.tryParse('${saved?['lng']}') ?? 110.8561;
+    final maxRadius = double.tryParse('${widget.app.outlet['maxDeliveryRadiusKm']}') ?? 5.0;
     var picked = LatLng(outletLat, outletLng);
     if (!mounted) return;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlg) => AlertDialog(
-          title: const Text('Pilih Titik Pengantaran', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-          content: SizedBox(
-            width: 340,
-            height: 280,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(10),
-              child: FlutterMap(
-                options: MapOptions(
-                  initialCenter: picked,
-                  initialZoom: 15,
-                  onTap: (_, pt) => setDlg(() => picked = pt),
+        builder: (ctx, setDlg) {
+          final km = _haversineKm(outletLat, outletLng, picked.latitude, picked.longitude);
+          final over = km > maxRadius;
+          return AlertDialog(
+            title: const Text('Pilih Titik Pengantaran', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  width: 340,
+                  height: 250,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: FlutterMap(
+                      options: MapOptions(
+                        initialCenter: picked,
+                        initialZoom: 15,
+                        onTap: (_, pt) => setDlg(() => picked = pt),
+                      ),
+                      children: [
+                        TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', userAgentPackageName: 'com.example.kasircuci_mobile'),
+                        MarkerLayer(markers: [Marker(point: picked, width: 38, height: 38, child: const Icon(Icons.location_on, color: Colors.red, size: 36))]),
+                      ],
+                    ),
+                  ),
                 ),
-                children: [
-                  TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', userAgentPackageName: 'com.example.kasircuci_mobile'),
-                  MarkerLayer(markers: [Marker(point: picked, width: 38, height: 38, child: const Icon(Icons.location_on, color: Colors.red, size: 36))]),
-                ],
-              ),
+                const SizedBox(height: 8),
+                Text(
+                  over
+                      ? 'Jarak ${km.toStringAsFixed(2)} km melebihi batas maksimal $maxRadius km!'
+                      : 'Jarak: ${km.toStringAsFixed(2)} km (Maks. $maxRadius km)',
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: over ? Colors.red : Colors.green.shade700),
+                ),
+              ],
             ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
-            ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Gunakan Titik Ini')),
-          ],
-        ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+              ElevatedButton(
+                onPressed: over ? null : () => Navigator.pop(ctx, true),
+                child: const Text('Gunakan Titik Ini'),
+              ),
+            ],
+          );
+        },
       ),
     );
     if (ok == true && mounted) {
