@@ -165,13 +165,14 @@ class _PosPageState extends State<PosPage> {
           .toList();
       await widget.app.createOrder({
         'customer_name': customerName,
-        'customer_phone': _phoneCtrl.text.trim(),
+        'customer_phone': _phoneCtrl.text.replaceAll(RegExp(r'\D'), ''),
         'customer_address': _addrCtrl.text.trim(),
         'delivery_type': delivery,
+        'service_type': _express ? 'express' : 'reguler',
         'payment_method': method,
         'payment_status': method == 'nanti' ? 'belum_lunas' : 'lunas',
-        'is_express': _express,
-        'notes': _noteCtrl.text.trim(),
+        'paid_amount': method == 'nanti' ? 0 : total,
+        'delivery_notes': _noteCtrl.text.trim(),
         'items': items,
       });
       if (!mounted) return;
