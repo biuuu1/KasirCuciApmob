@@ -40,17 +40,17 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         children: [
           Row(
             children: [
-              Expanded(child: _statCard('Total Omzet', 'Rp ${_data['total_revenue'] ?? 0}', Icons.payments_outlined)),
+              Expanded(child: _statCard('Omzet Hari Ini', 'Rp ${_data['today_revenue'] ?? 0}', Icons.payments_outlined)),
               const SizedBox(width: 12),
-              Expanded(child: _statCard('Total Nota', '${_data['total_orders'] ?? 0} Nota', Icons.receipt_long)),
+              Expanded(child: _statCard('Nota Hari Ini', '${_data['today_orders'] ?? 0} Nota', Icons.receipt_long)),
             ],
           ),
           const SizedBox(height: 12),
           Row(
             children: [
-              Expanded(child: _statCard('Sedang Diproses', '${_data['active_orders'] ?? 0}', Icons.local_laundry_service)),
+              Expanded(child: _statCard('Dalam Antrean', '${_data['in_queue'] ?? 0}', Icons.local_laundry_service)),
               const SizedBox(width: 12),
-              Expanded(child: _statCard('Selesai', '${_data['completed_orders'] ?? 0}', Icons.check_circle_outline)),
+              Expanded(child: _statCard('Selesai Hari Ini', '${_data['completed_today'] ?? 0}', Icons.check_circle_outline)),
             ],
           ),
         ],
