@@ -53,18 +53,26 @@ class _StaffTabState extends State<StaffTab> {
 
   Future<void> _addCashier() async {
     final nameCtrl = TextEditingController();
+    final emailCtrl = TextEditingController();
     final phoneCtrl = TextEditingController();
+    final pwCtrl = TextEditingController();
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
         title: const Text('Tambah Akun Kasir'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(controller: nameCtrl, decoration: adminInputDecoration('Nama Kasir')),
-            const SizedBox(height: 10),
-            TextField(controller: phoneCtrl, keyboardType: TextInputType.phone, decoration: adminInputDecoration('No. WhatsApp')),
-          ],
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(controller: nameCtrl, decoration: adminInputDecoration('Nama Kasir')),
+              const SizedBox(height: 10),
+              TextField(controller: emailCtrl, keyboardType: TextInputType.emailAddress, decoration: adminInputDecoration('Email Kasir')),
+              const SizedBox(height: 10),
+              TextField(controller: phoneCtrl, keyboardType: TextInputType.phone, decoration: adminInputDecoration('No. WhatsApp')),
+              const SizedBox(height: 10),
+              TextField(controller: pwCtrl, obscureText: true, decoration: adminInputDecoration('Kata Sandi (min 6)')),
+            ],
+          ),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Batal')),
@@ -72,11 +80,13 @@ class _StaffTabState extends State<StaffTab> {
         ],
       ),
     );
-    if (ok == true && nameCtrl.text.trim().isNotEmpty) {
+    if (ok == true && nameCtrl.text.trim().isNotEmpty && emailCtrl.text.trim().isNotEmpty && pwCtrl.text.length >= 6) {
       try {
         await ApiService.createAdminUser({
           'name': nameCtrl.text.trim(),
+          'email': emailCtrl.text.trim(),
           'phone': phoneCtrl.text.trim(),
+          'password': pwCtrl.text,
           'role': 'kasir',
         });
         if (mounted) showAdminToast(context, 'Akun kasir berhasil dibuat.');
@@ -86,7 +96,9 @@ class _StaffTabState extends State<StaffTab> {
       }
     }
     nameCtrl.dispose();
+    emailCtrl.dispose();
     phoneCtrl.dispose();
+    pwCtrl.dispose();
   }
 
   @override

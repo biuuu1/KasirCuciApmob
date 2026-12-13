@@ -75,7 +75,7 @@ class DeliveryPage extends StatelessWidget {
                     icon: const Icon(Icons.map, size: 16),
                     label: const Text('Maps'),
                   ),
-                  if (o['status'] == 'siap')
+                  if (o['status'] == 'selesai' || o['status'] == 'diantar')
                     ElevatedButton.icon(
                       onPressed: () => _uploadProof(context, o),
                       style: ElevatedButton.styleFrom(backgroundColor: AdminColors.indigo, foregroundColor: Colors.white),

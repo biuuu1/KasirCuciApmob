@@ -10,7 +10,9 @@ class QueuePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final active = app.orders.where((o) => o['status'] != 'selesai' && o['status'] != 'batal').toList();
+    final active = app.orders
+        .where((o) => o['status'] != 'diambil' && o['status'] != 'diantar' && o['status'] != 'batal')
+        .toList();
     if (!app.isLoggedIn) {
       return const Center(child: Text('Silakan login kasir untuk melihat antrean.'));
     }
@@ -25,8 +27,12 @@ class QueuePage extends StatelessWidget {
         separatorBuilder: (_, _) => const SizedBox(height: 10),
         itemBuilder: (context, i) {
           final o = active[i] as Map<String, dynamic>;
-          final status = (o['status'] ?? 'masuk').toString();
-          final next = status == 'masuk' ? 'proses' : status == 'proses' ? 'siap' : 'selesai';
+          final status = (o['status'] ?? 'antrean').toString();
+          final next = status == 'antrean'
+              ? 'proses'
+              : status == 'proses'
+                  ? 'selesai'
+                  : (o['delivery_type'] == 'antar_jemput' ? 'diantar' : 'diambil');
           return AdminCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

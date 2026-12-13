@@ -12,6 +12,7 @@ class ServiceTab extends StatefulWidget {
 
 class _ServiceTabState extends State<ServiceTab> {
   List<dynamic> _services = [];
+  List<dynamic> _categories = [];
   bool _loading = true;
 
   @override
@@ -23,8 +24,16 @@ class _ServiceTabState extends State<ServiceTab> {
   Future<void> _load() async {
     setState(() => _loading = true);
     try {
-      final list = await ApiService.listServices();
-      if (mounted) setState(() => _services = list);
+      final results = await Future.wait([
+        ApiService.listServices(),
+        ApiService.listCategories(),
+      ]);
+      if (mounted) {
+        setState(() {
+          _services = results[0];
+          _categories = results[1];
+        });
+      }
     } catch (_) {} finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -34,6 +43,7 @@ class _ServiceTabState extends State<ServiceTab> {
     final nameCtrl = TextEditingController();
     final priceCtrl = TextEditingController();
     String unit = 'kg';
+    dynamic categoryId = _categories.isNotEmpty ? _categories.first['id'] : null;
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
@@ -41,6 +51,17 @@ class _ServiceTabState extends State<ServiceTab> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (_categories.isNotEmpty) ...[
+              DropdownButtonFormField<dynamic>(
+                initialValue: categoryId,
+                decoration: adminInputDecoration('Kategori'),
+                items: _categories
+                    .map((c) => DropdownMenuItem(value: c['id'], child: Text(c['name'].toString())))
+                    .toList(),
+                onChanged: (v) => categoryId = v,
+              ),
+              const SizedBox(height: 10),
+            ],
             TextField(controller: nameCtrl, decoration: adminInputDecoration('Nama Layanan')),
             const SizedBox(height: 10),
             TextField(controller: priceCtrl, keyboardType: TextInputType.number, decoration: adminInputDecoration('Harga (Rp)')),
@@ -62,14 +83,17 @@ class _ServiceTabState extends State<ServiceTab> {
         ],
       ),
     );
-    if (ok == true && nameCtrl.text.trim().isNotEmpty) {
+    if (ok == true && nameCtrl.text.trim().isNotEmpty && categoryId != null) {
       await ApiService.createService({
+        'category_id': categoryId,
         'name': nameCtrl.text.trim(),
         'price': int.tryParse(priceCtrl.text.trim()) ?? 0,
         'unit': unit,
       });
       _load();
     }
+    nameCtrl.dispose();
+    priceCtrl.dispose();
   }
 
   @override
