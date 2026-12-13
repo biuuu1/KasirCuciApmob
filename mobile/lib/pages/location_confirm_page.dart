@@ -132,7 +132,7 @@ class _LocationConfirmPageState extends State<LocationConfirmPage> {
                 const SectionHeader(
                   number: 1,
                   title: 'Koordinat Lokasi (Latitude & Longitude)',
-                  subtitle: 'Terisi otomatis dari GPS atau ubah manual',
+                  subtitle: 'Terisi otomatis dari GPS, ketuk peta, atau ubah manual',
                 ),
                 const SizedBox(height: 10),
                 Text(_status, style: const TextStyle(fontSize: 12, color: AdminColors.indigo, fontWeight: FontWeight.w500)),
@@ -176,7 +176,19 @@ class _LocationConfirmPageState extends State<LocationConfirmPage> {
                 height: 280,
                 child: FlutterMap(
                   mapController: _mapCtrl,
-                  options: MapOptions(initialCenter: point, initialZoom: 16),
+                  options: MapOptions(
+                    initialCenter: point,
+                    initialZoom: 16,
+                    onTap: (_, tapped) {
+                      setState(() {
+                        _lat = tapped.latitude;
+                        _lng = tapped.longitude;
+                        _latCtrl.text = _lat.toStringAsFixed(6);
+                        _lngCtrl.text = _lng.toStringAsFixed(6);
+                        _status = 'Pin dipindahkan manual di peta.';
+                      });
+                    },
+                  ),
                   children: [
                     TileLayer(
                       urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
