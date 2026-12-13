@@ -1,8 +1,5 @@
-// Halaman Login Admin dengan Rate Limiting (konversi dari frontend/src/admin/pages/Login.jsx).
-import 'dart:async';
+// Halaman Login Admin (konversi dari frontend/src/admin/pages/Login.jsx).
 import 'package:flutter/material.dart';
-import '../../services/api_service.dart';
-import '../../utils/security.dart';
 import '../admin_auth.dart';
 import '../components/admin_ui.dart';
 
@@ -30,40 +27,15 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
   bool _busy = false;
   bool _obscure = true;
   String _err = '';
-  int _secondsLeft = 0;
-  Timer? _timer;
-
-  @override
-  void initState() {
-    super.initState();
-    _syncLock();
-  }
 
   @override
   void dispose() {
-    _timer?.cancel();
     _emailCtrl.dispose();
     _pwCtrl.dispose();
     super.dispose();
   }
 
-  Future<void> _syncLock() async {
-    final left = await LoginRateLimiter.secondsLeft('admin');
-    if (!mounted) return;
-    setState(() => _secondsLeft = left);
-    if (left > 0) {
-      _timer?.cancel();
-      _timer = Timer.periodic(const Duration(seconds: 1), (_) async {
-        final s = await LoginRateLimiter.secondsLeft('admin');
-        if (!mounted) return;
-        setState(() => _secondsLeft = s);
-        if (s <= 0) _timer?.cancel();
-      });
-    }
-  }
-
   Future<void> _submit() async {
-    if (_secondsLeft > 0) return;
     if (_emailCtrl.text.trim().isEmpty || _pwCtrl.text.isEmpty) {
       setState(() => _err = 'Isi email dan kata sandi.');
       return;
@@ -74,18 +46,9 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
     });
     try {
       await widget.auth.login(_emailCtrl.text, _pwCtrl.text);
-      await LoginRateLimiter.reset('admin');
       if (mounted) widget.onSuccess();
     } catch (e) {
-      final is429 = e is ApiException && e.statusCode == 429;
-      final res = await LoginRateLimiter.recordFailure('admin', forceLock: is429);
-      if (!mounted) return;
-      if (res.locked) {
-        setState(() => _err = '');
-        await _syncLock();
-      } else {
-        setState(() => _err = '$e (Percobaan ${res.attempts}/${LoginRateLimiter.maxAttempts})');
-      }
+      if (mounted) setState(() => _err = e.toString());
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -93,7 +56,6 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
 
   @override
   Widget build(BuildContext context) {
-    final locked = _secondsLeft > 0;
     return Scaffold(
       backgroundColor: AdminColors.bg,
       appBar: AppBar(
@@ -137,29 +99,15 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton(
-                      onPressed: _openResetPassword,
-                      child: const Text('Lupa kata sandi?'),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 16),
                   AdminPrimaryButton(
-                    label: locked
-                        ? 'Diblokir sementara ($_secondsLeft dtk)'
-                        : _busy
-                            ? 'Memproses...'
-                            : 'Masuk Sekarang',
-                    onPressed: (_busy || locked) ? null : _submit,
+                    label: _busy ? 'Memproses...' : 'Masuk Sekarang',
+                    onPressed: _busy ? null : _submit,
                   ),
-                  if (locked || _err.isNotEmpty) ...[
+                  if (_err.isNotEmpty) ...[
                     const SizedBox(height: 10),
                     Text(
-                      locked
-                          ? 'Terlalu banyak percobaan gagal. Coba lagi dalam $_secondsLeft detik.'
-                          : _err,
+                      _err,
                       textAlign: TextAlign.center,
                       style: const TextStyle(color: Colors.red, fontSize: 12.5, fontWeight: FontWeight.w500),
                     ),
@@ -176,60 +124,5 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
         ),
       ),
     );
-  }
-
-  Future<void> _openResetPassword() async {
-    final emailCtrl = TextEditingController(text: _emailCtrl.text.trim());
-    final codeCtrl = TextEditingController();
-    final newPwCtrl = TextEditingController();
-    int step = 1;
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlg) => AlertDialog(
-          title: const Text('Reset Kata Sandi Admin'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(controller: emailCtrl, decoration: adminInputDecoration('Email Admin')),
-              if (step == 2) ...[
-                const SizedBox(height: 10),
-                TextField(controller: codeCtrl, decoration: adminInputDecoration('Kode OTP 6 Digit')),
-                const SizedBox(height: 10),
-                TextField(controller: newPwCtrl, obscureText: true, decoration: adminInputDecoration('Kata Sandi Baru')),
-              ],
-            ],
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
-            ElevatedButton(
-              onPressed: () async {
-                try {
-                  if (step == 1) {
-                    await ApiService.sendResetCode(emailCtrl.text);
-                    setDlg(() => step = 2);
-                    if (mounted) showAdminToast(context, 'Kode OTP dikirim ke email.');
-                  } else {
-                    await ApiService.resetPassword(
-                      email: emailCtrl.text,
-                      code: codeCtrl.text,
-                      password: newPwCtrl.text,
-                    );
-                    if (ctx.mounted) Navigator.pop(ctx);
-                    if (mounted) showAdminToast(context, 'Kata sandi berhasil diperbarui.');
-                  }
-                } catch (e) {
-                  if (mounted) showAdminToast(context, e.toString(), isError: true);
-                }
-              },
-              child: Text(step == 1 ? 'Kirim OTP' : 'Simpan Sandi'),
-            ),
-          ],
-        ),
-      ),
-    );
-    emailCtrl.dispose();
-    codeCtrl.dispose();
-    newPwCtrl.dispose();
   }
 }
