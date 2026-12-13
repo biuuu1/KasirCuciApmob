@@ -1,5 +1,4 @@
 // Halaman Pengantaran Kurir (konversi dari frontend/src/pages/Delivery.jsx).
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -25,10 +24,12 @@ class DeliveryPage extends StatelessWidget {
     final picked = await ImagePicker().pickImage(source: ImageSource.camera, imageQuality: 80);
     if (picked == null) return;
     try {
+      final bytes = await picked.readAsBytes();
       await ApiService.uploadDeliveryProof(
         orderId: order['id'].toString(),
         receivedBy: (order['customer_name'] ?? 'Pelanggan').toString(),
-        receiptPhoto: File(picked.path),
+        receiptBytes: bytes,
+        receiptFilename: picked.name.isNotEmpty ? picked.name : 'proof.jpg',
         codPaid: order['payment_status'] != 'lunas',
       );
       await app.refreshOrders();

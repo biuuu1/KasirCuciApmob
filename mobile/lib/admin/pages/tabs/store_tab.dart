@@ -1,5 +1,4 @@
 // Tab Pengaturan Toko & Logo (konversi dari frontend/src/admin/pages/tabs/StoreTab.jsx).
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../admin_store.dart';
@@ -61,7 +60,8 @@ class _StoreTabState extends State<StoreTab> {
     if (picked == null) return;
     setState(() => _saving = true);
     try {
-      await widget.store.saveLogo(File(picked.path));
+      final bytes = await picked.readAsBytes();
+      await widget.store.saveLogo(bytes, picked.name.isNotEmpty ? picked.name : 'logo.png');
       if (mounted) showAdminToast(context, 'Logo toko berhasil diunggah.');
     } catch (e) {
       if (mounted) showAdminToast(context, 'Gagal upload logo: $e', isError: true);

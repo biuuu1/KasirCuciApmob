@@ -1,6 +1,6 @@
 // Penghubung REST API Laravel KasirCuci lengkap (Auth, Kasir, Kurir, Admin).
 import 'dart:convert';
-import 'dart:io';
+import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -146,10 +146,10 @@ class ApiService {
     return (_decode(res)['data'] as Map<String, dynamic>?) ?? {};
   }
 
-  static Future<String?> uploadStoreLogo(File imageFile) async {
+  static Future<String?> uploadStoreLogo(Uint8List bytes, String filename) async {
     final req = http.MultipartRequest('POST', Uri.parse('$baseUrl/admin/settings/logo'));
     req.headers.addAll(await _headers(jsonBody: false));
-    req.files.add(await http.MultipartFile.fromPath('logo', imageFile.path));
+    req.files.add(http.MultipartFile.fromBytes('logo', bytes, filename: filename));
     final res = await http.Response.fromStream(await req.send());
     final data = _decode(res);
     final inner = data['data'] as Map<String, dynamic>?;
@@ -194,11 +194,14 @@ class ApiService {
     return (_decode(res)['data'] as Map<String, dynamic>?) ?? {};
   }
 
-  static Future<Map<String, dynamic>> updateOrderStatus(String id, String status) async {
+  static Future<Map<String, dynamic>> updateOrderStatus(String id, String status, {String? paymentStatus}) async {
     final res = await http.patch(
       Uri.parse('$baseUrl/orders/$id/status'),
       headers: await _headers(),
-      body: jsonEncode({'status': status}),
+      body: jsonEncode({
+        'status': status,
+        'payment_status': ?paymentStatus,
+      }),
     );
     return (_decode(res)['data'] as Map<String, dynamic>?) ?? {};
   }
@@ -215,17 +218,19 @@ class ApiService {
   static Future<Map<String, dynamic>> uploadDeliveryProof({
     required String orderId,
     required String receivedBy,
-    required File receiptPhoto,
-    File? paymentPhoto,
+    required Uint8List receiptBytes,
+    required String receiptFilename,
+    Uint8List? paymentBytes,
+    String? paymentFilename,
     bool codPaid = false,
   }) async {
     final req = http.MultipartRequest('POST', Uri.parse('$baseUrl/deliveries/$orderId/proof'));
     req.headers.addAll(await _headers(jsonBody: false));
     req.fields['received_by'] = receivedBy;
     req.fields['cod_paid'] = codPaid ? '1' : '0';
-    req.files.add(await http.MultipartFile.fromPath('receipt_photo', receiptPhoto.path));
-    if (paymentPhoto != null) {
-      req.files.add(await http.MultipartFile.fromPath('payment_photo', paymentPhoto.path));
+    req.files.add(http.MultipartFile.fromBytes('receipt_photo', receiptBytes, filename: receiptFilename));
+    if (paymentBytes != null) {
+      req.files.add(http.MultipartFile.fromBytes('payment_photo', paymentBytes, filename: paymentFilename ?? 'payment.jpg'));
     }
     final res = await http.Response.fromStream(await req.send());
     return (_decode(res)['data'] as Map<String, dynamic>?) ?? {};

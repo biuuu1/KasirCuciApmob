@@ -34,9 +34,9 @@ class _QueuePageState extends State<QueuePage> {
     final id = o['id'].toString();
     setState(() => _busyId = id);
     try {
-      await ApiService.updateOrderStatus(id, (o['status'] ?? 'antrean').toString());
+      await ApiService.updateOrderStatus(id, (o['status'] ?? 'antrean').toString(), paymentStatus: 'lunas');
       await widget.app.refreshOrders();
-      if (mounted) showAdminToast(context, 'Status pesanan diperbarui.');
+      if (mounted) showAdminToast(context, 'Pesanan ditandai LUNAS.');
     } catch (e) {
       if (mounted) showAdminToast(context, e.toString(), isError: true);
     } finally {

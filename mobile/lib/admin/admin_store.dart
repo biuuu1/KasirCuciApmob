@@ -1,5 +1,4 @@
 // State global Pengaturan Admin (konversi dari frontend/src/admin/store.jsx).
-import 'dart:io';
 import 'package:flutter/foundation.dart';
 import '../services/api_service.dart';
 
@@ -62,8 +61,8 @@ class AdminStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> saveLogo(File imageFile) async {
-    final url = await ApiService.uploadStoreLogo(imageFile);
+  Future<void> saveLogo(Uint8List bytes, String filename) async {
+    final url = await ApiService.uploadStoreLogo(bytes, filename);
     logoUrl = url;
     notifyListeners();
   }
