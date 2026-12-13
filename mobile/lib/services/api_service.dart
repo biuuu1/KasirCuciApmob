@@ -110,7 +110,7 @@ class ApiService {
     final res = await http.post(
       Uri.parse('$baseUrl/auth/cashier-login'),
       headers: await _headers(),
-      body: jsonEncode({'cashier_code': code.trim().toUpperCase()}),
+      body: jsonEncode({'code': code.trim().toUpperCase()}),
     );
     final data = _decode(res);
     if (data['access_token'] != null) await setToken(data['access_token'].toString());
