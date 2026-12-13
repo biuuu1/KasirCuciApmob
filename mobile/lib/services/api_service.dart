@@ -202,6 +202,15 @@ class ApiService {
     return (_decode(res)['data'] as Map<String, dynamic>?) ?? {};
   }
 
+  static Future<Map<String, dynamic>> updateOrder(String id, Map<String, dynamic> payload) async {
+    final res = await http.put(
+      Uri.parse('$baseUrl/orders/$id'),
+      headers: await _headers(),
+      body: jsonEncode(payload),
+    );
+    return (_decode(res)['data'] as Map<String, dynamic>?) ?? {};
+  }
+
   static Future<Map<String, dynamic>> updateOrderStatus(String id, String status, {String? paymentStatus}) async {
     final res = await http.patch(
       Uri.parse('$baseUrl/orders/$id/status'),

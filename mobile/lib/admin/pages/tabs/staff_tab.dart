@@ -51,22 +51,23 @@ class _StaffTabState extends State<StaffTab> {
     }
   }
 
-  Future<void> _addCashier() async {
+  Future<void> _addStaff(String role) async {
     final nameCtrl = TextEditingController();
     final emailCtrl = TextEditingController();
     final phoneCtrl = TextEditingController();
     final pwCtrl = TextEditingController();
+    final label = role == 'kasir' ? 'Kasir' : 'Kurir';
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
-        title: const Text('Tambah Akun Kasir'),
+        title: Text('Tambah Akun $label'),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextField(controller: nameCtrl, decoration: adminInputDecoration('Nama Kasir')),
+              TextField(controller: nameCtrl, decoration: adminInputDecoration('Nama $label')),
               const SizedBox(height: 10),
-              TextField(controller: emailCtrl, keyboardType: TextInputType.emailAddress, decoration: adminInputDecoration('Email Kasir')),
+              TextField(controller: emailCtrl, keyboardType: TextInputType.emailAddress, decoration: adminInputDecoration('Email $label')),
               const SizedBox(height: 10),
               TextField(controller: phoneCtrl, keyboardType: TextInputType.phone, decoration: adminInputDecoration('No. WhatsApp')),
               const SizedBox(height: 10),
@@ -87,9 +88,9 @@ class _StaffTabState extends State<StaffTab> {
           'email': emailCtrl.text.trim(),
           'phone': phoneCtrl.text.trim(),
           'password': pwCtrl.text,
-          'role': 'kasir',
+          'role': role,
         });
-        if (mounted) showAdminToast(context, 'Akun kasir berhasil dibuat.');
+        if (mounted) showAdminToast(context, 'Akun $label berhasil dibuat.');
         _load();
       } catch (e) {
         if (mounted) showAdminToast(context, e.toString(), isError: true);
@@ -101,9 +102,59 @@ class _StaffTabState extends State<StaffTab> {
     pwCtrl.dispose();
   }
 
+  Future<void> _deleteStaff(Map<String, dynamic> u) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Hapus Staff?'),
+        content: Text('Yakin ingin menghapus akun "${u['name']}"?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Batal')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) {
+      await ApiService.deleteAdminUser(u['id'].toString());
+      _load();
+    }
+  }
+
+  Widget _staffCard(Map<String, dynamic> u) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: AdminCard(
+        child: ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: CircleAvatar(
+            backgroundColor: AdminColors.indigoSoft,
+            child: Icon(
+              u['role'] == 'kasir' ? Icons.point_of_sale : Icons.delivery_dining,
+              color: AdminColors.indigo,
+              size: 20,
+            ),
+          ),
+          title: Text(u['name'].toString(), style: const TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: Text('${u['cashier_code'] ?? u['phone'] ?? u['email'] ?? '-'}'),
+          trailing: IconButton(
+            icon: const Icon(Icons.delete_outline, color: Colors.red),
+            onPressed: () => _deleteStaff(u),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_loading) return const Center(child: CircularProgressIndicator());
+    final kasirList = _users.where((u) => u['role'] == 'kasir').cast<Map<String, dynamic>>().toList();
+    final kurirList = _users.where((u) => u['role'] == 'kurir').cast<Map<String, dynamic>>().toList();
+
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -129,45 +180,30 @@ class _StaffTabState extends State<StaffTab> {
             ],
           ),
         ),
-        const SizedBox(height: 12),
-        AdminPrimaryButton(label: '+ Tambah Kasir Baru', onPressed: _addCashier),
-        const SizedBox(height: 12),
-        ..._users.map((u) => Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: AdminCard(
-                child: ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(u['name'].toString(), style: const TextStyle(fontWeight: FontWeight.w600)),
-                  subtitle: Text('${u['role']} • ${u['cashier_code'] ?? u['email'] ?? '-'}'),
-                  trailing: u['role'] == 'kasir'
-                      ? IconButton(
-                          icon: const Icon(Icons.delete_outline, color: Colors.red),
-                          onPressed: () async {
-                            final ok = await showDialog<bool>(
-                              context: context,
-                              builder: (_) => AlertDialog(
-                                title: const Text('Hapus Kasir?'),
-                                content: Text('Yakin ingin menghapus akun kasir "${u['name']}"?'),
-                                actions: [
-                                  TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Batal')),
-                                  ElevatedButton(
-                                    onPressed: () => Navigator.pop(context, true),
-                                    style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
-                                    child: const Text('Hapus'),
-                                  ),
-                                ],
-                              ),
-                            );
-                            if (ok == true) {
-                              await ApiService.deleteAdminUser(u['id'].toString());
-                              _load();
-                            }
-                          },
-                        )
-                      : null,
-                ),
-              ),
-            )),
+        const SizedBox(height: 16),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text('Daftar Kasir', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+            TextButton.icon(onPressed: () => _addStaff('kasir'), icon: const Icon(Icons.add, size: 18), label: const Text('Tambah Kasir')),
+          ],
+        ),
+        if (kasirList.isEmpty)
+          const AdminCard(child: Text('Belum ada akun kasir.', style: TextStyle(color: AdminColors.slate500)))
+        else
+          ...kasirList.map(_staffCard),
+        const SizedBox(height: 16),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text('Daftar Kurir', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+            TextButton.icon(onPressed: () => _addStaff('kurir'), icon: const Icon(Icons.add, size: 18), label: const Text('Tambah Kurir')),
+          ],
+        ),
+        if (kurirList.isEmpty)
+          const AdminCard(child: Text('Belum ada akun kurir.', style: TextStyle(color: AdminColors.slate500)))
+        else
+          ...kurirList.map(_staffCard),
       ],
     );
   }

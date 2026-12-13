@@ -1,9 +1,14 @@
 // Halaman POS Kasir (konversi dari frontend/src/pages/Pos.jsx).
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
+
 import '../admin/components/admin_ui.dart';
 import '../context/app_context.dart';
 import '../services/api_service.dart';
 import '../utils/brand.dart';
+import '../utils/security.dart';
 
 class PosPage extends StatefulWidget {
   final AppContext app;
@@ -38,22 +43,83 @@ class _PosPageState extends State<PosPage> {
 
   // Cari data pelanggan otomatis berdasarkan nomor WhatsApp.
   Future<void> _lookupCustomer() async {
-    final phone = _phoneCtrl.text.trim();
+    final phone = _phoneCtrl.text.replaceAll(RegExp(r'\D'), '');
     if (phone.length < 8) return;
     try {
       final c = await ApiService.lookupCustomer(phone);
       if (c != null && mounted) {
-        _nameCtrl.text = (c['name'] ?? '').toString();
-        if (c['address'] != null) _addrCtrl.text = c['address'].toString();
+        setState(() {
+          _nameCtrl.text = (c['name'] ?? '').toString();
+          if (c['address'] != null) _addrCtrl.text = c['address'].toString();
+        });
         showAdminToast(context, 'Data pelanggan ditemukan otomatis.');
       }
     } catch (_) {}
   }
 
+  // Hitung jarak Haversine (km) antara dua koordinat.
+  double _haversineKm(double lat1, double lng1, double lat2, double lng2) {
+    const r = 6371.0;
+    final dLat = (lat2 - lat1) * math.pi / 180;
+    final dLng = (lng2 - lng1) * math.pi / 180;
+    final a = math.sin(dLat / 2) * math.sin(dLat / 2) +
+        math.cos(lat1 * math.pi / 180) * math.cos(lat2 * math.pi / 180) * math.sin(dLng / 2) * math.sin(dLng / 2);
+    return 2 * r * math.asin(math.sqrt(a));
+  }
+
+  // Buka peta untuk memilih titik pengantaran dan hitung jarak otomatis.
+  Future<void> _pickDeliveryMap() async {
+    final saved = await LocationStorage.getLoginLocation();
+    final outletLat = double.tryParse('${saved?['lat']}') ?? -7.5592;
+    final outletLng = double.tryParse('${saved?['lng']}') ?? 110.8561;
+    var picked = LatLng(outletLat, outletLng);
+    if (!mounted) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          title: const Text('Pilih Titik Pengantaran', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          content: SizedBox(
+            width: 340,
+            height: 280,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: FlutterMap(
+                options: MapOptions(
+                  initialCenter: picked,
+                  initialZoom: 15,
+                  onTap: (_, pt) => setDlg(() => picked = pt),
+                ),
+                children: [
+                  TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', userAgentPackageName: 'com.example.kasircuci_mobile'),
+                  MarkerLayer(markers: [Marker(point: picked, width: 38, height: 38, child: const Icon(Icons.location_on, color: Colors.red, size: 36))]),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+            ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Gunakan Titik Ini')),
+          ],
+        ),
+      ),
+    );
+    if (ok == true && mounted) {
+      final km = _haversineKm(outletLat, outletLng, picked.latitude, picked.longitude);
+      setState(() => _distCtrl.text = km.toStringAsFixed(2));
+      showAdminToast(context, 'Jarak otomatis terhitung: ${km.toStringAsFixed(2)} km');
+    }
+  }
+
   // Dialog input berat/jumlah desimal (misal 2.75 kg).
-  Future<void> _editDecimalQty(Map<String, dynamic> service, double current) async {
+  Future<void> _editDecimalQty(
+    Map<String, dynamic> service,
+    double current,
+  ) async {
     final id = service['id'].toString();
-    final ctrl = TextEditingController(text: current > 0 ? current.toString() : '');
+    final ctrl = TextEditingController(
+      text: current > 0 ? current.toString() : '',
+    );
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
@@ -62,11 +128,20 @@ class _PosPageState extends State<PosPage> {
           controller: ctrl,
           autofocus: true,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: adminInputDecoration('Jumlah (${service['unit'] ?? 'kg'})', hint: 'Contoh: 2.75'),
+          decoration: adminInputDecoration(
+            'Jumlah (${service['unit'] ?? 'kg'})',
+            hint: 'Contoh: 2.75',
+          ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Batal')),
-          ElevatedButton(onPressed: () => Navigator.pop(context, true), child: const Text('Simpan')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Simpan'),
+          ),
         ],
       ),
     );
@@ -96,7 +171,12 @@ class _PosPageState extends State<PosPage> {
     return sum.round();
   }
 
-  void _showReceiptDialog(String customerName, int total, String method, String delivery) {
+  void _showReceiptDialog(
+    String customerName,
+    int total,
+    String method,
+    String delivery,
+  ) {
     showDialog(
       context: context,
       builder: (_) => AlertDialog(
@@ -104,7 +184,10 @@ class _PosPageState extends State<PosPage> {
           children: [
             Icon(Icons.receipt_long, color: AdminColors.indigo),
             SizedBox(width: 8),
-            Text('Nota Transaksi', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            Text(
+              'Nota Transaksi',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
           ],
         ),
         content: Column(
@@ -112,24 +195,52 @@ class _PosPageState extends State<PosPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              (widget.app.outlet['name'] ?? Brand.appName).toString().toUpperCase(),
+              (widget.app.outlet['name'] ?? Brand.appName)
+                  .toString()
+                  .toUpperCase(),
               textAlign: TextAlign.center,
-              style: const TextStyle(fontWeight: FontWeight.bold, fontFamily: 'monospace'),
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                fontFamily: 'monospace',
+              ),
             ),
             const Divider(),
-            Text('Pelanggan: $customerName', style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
-            Text('Pengiriman: ${delivery == 'antar_jemput' ? 'Antar Kurir' : 'Ambil di Outlet'}', style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
-            Text('Pembayaran: ${method.toUpperCase()}', style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
+            Text(
+              'Pelanggan: $customerName',
+              style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+            ),
+            Text(
+              'Pengiriman: ${delivery == 'antar_jemput' ? 'Antar Kurir' : 'Ambil di Outlet'}',
+              style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+            ),
+            Text(
+              'Pembayaran: ${method.toUpperCase()}',
+              style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+            ),
             const Divider(),
-            Text('TOTAL: Rp $total', style: const TextStyle(fontWeight: FontWeight.bold, fontFamily: 'monospace', fontSize: 14)),
+            Text(
+              'TOTAL: Rp $total',
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                fontFamily: 'monospace',
+                fontSize: 14,
+              ),
+            ),
             if ((widget.app.outlet['footer'] ?? '').toString().isNotEmpty) ...[
               const SizedBox(height: 8),
-              Text(widget.app.outlet['footer'].toString(), textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, fontFamily: 'monospace')),
+              Text(
+                widget.app.outlet['footer'].toString(),
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 11, fontFamily: 'monospace'),
+              ),
             ],
           ],
         ),
         actions: [
-          ElevatedButton(onPressed: () => Navigator.pop(context), child: const Text('Tutup')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Tutup'),
+          ),
         ],
       ),
     );
@@ -138,18 +249,34 @@ class _PosPageState extends State<PosPage> {
   // Validasi form, cek batas radius Admin, lalu kirim transaksi ke POST /orders.
   Future<void> _checkout() async {
     if (!widget.app.isLoggedIn) {
-      showAdminToast(context, 'Silakan login kasir terlebih dahulu.', isError: true);
+      showAdminToast(
+        context,
+        'Silakan login kasir terlebih dahulu.',
+        isError: true,
+      );
       return;
     }
-    if (_nameCtrl.text.trim().isEmpty || _phoneCtrl.text.trim().isEmpty || _cart.isEmpty) {
-      showAdminToast(context, 'Lengkapi nama, No. WA, dan minimal 1 layanan.', isError: true);
+    if (_nameCtrl.text.trim().isEmpty ||
+        _phoneCtrl.text.trim().isEmpty ||
+        _cart.isEmpty) {
+      showAdminToast(
+        context,
+        'Lengkapi nama, No. WA, dan minimal 1 layanan.',
+        isError: true,
+      );
       return;
     }
-    final maxRadius = double.tryParse('${widget.app.outlet['maxDeliveryRadiusKm']}') ?? 5.0;
+    final maxRadius =
+        double.tryParse('${widget.app.outlet['maxDeliveryRadiusKm']}') ?? 5.0;
     if (_delivery == 'antar_jemput') {
-      final dist = double.tryParse(_distCtrl.text.trim().replaceAll(',', '.')) ?? 0;
+      final dist =
+          double.tryParse(_distCtrl.text.trim().replaceAll(',', '.')) ?? 0;
       if (dist > maxRadius) {
-        showAdminToast(context, 'Jarak pengantaran ($dist km) melebihi batas maksimal $maxRadius km dari Admin.', isError: true);
+        showAdminToast(
+          context,
+          'Jarak pengantaran ($dist km) melebihi batas maksimal $maxRadius km dari Admin.',
+          isError: true,
+        );
         return;
       }
     }
@@ -161,7 +288,12 @@ class _PosPageState extends State<PosPage> {
       final delivery = _delivery;
       final items = _cart.entries
           .where((e) => e.value > 0)
-          .map((e) => {'product_id': int.tryParse(e.key) ?? e.key, 'quantity': e.value})
+          .map(
+            (e) => {
+              'product_id': int.tryParse(e.key) ?? e.key,
+              'quantity': e.value,
+            },
+          )
           .toList();
       await widget.app.createOrder({
         'customer_name': customerName,
@@ -205,17 +337,30 @@ class _PosPageState extends State<PosPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const SectionHeader(number: 1, title: 'Data Pelanggan', subtitle: 'Ketik No. WA untuk auto-fill'),
+              const SectionHeader(
+                number: 1,
+                title: 'Data Pelanggan',
+                subtitle: 'Ketik No. WA untuk auto-fill',
+              ),
               const SizedBox(height: 12),
               TextField(
                 controller: _phoneCtrl,
                 keyboardType: TextInputType.phone,
+                onChanged: (v) {
+                  if (v.replaceAll(RegExp(r'\D'), '').length >= 10) _lookupCustomer();
+                },
                 decoration: adminInputDecoration('No. WhatsApp').copyWith(
-                  suffixIcon: IconButton(icon: const Icon(Icons.search), onPressed: _lookupCustomer),
+                  suffixIcon: IconButton(
+                    icon: const Icon(Icons.search),
+                    onPressed: _lookupCustomer,
+                  ),
                 ),
               ),
               const SizedBox(height: 10),
-              TextField(controller: _nameCtrl, decoration: adminInputDecoration('Nama Pelanggan')),
+              TextField(
+                controller: _nameCtrl,
+                decoration: adminInputDecoration('Nama Pelanggan'),
+              ),
               const SizedBox(height: 10),
               Row(
                 children: [
@@ -223,7 +368,8 @@ class _PosPageState extends State<PosPage> {
                     child: ChoiceChip(
                       label: const Text('Ambil di Outlet'),
                       selected: _delivery == 'ambil_sendiri',
-                      onSelected: (_) => setState(() => _delivery = 'ambil_sendiri'),
+                      onSelected: (_) =>
+                          setState(() => _delivery = 'ambil_sendiri'),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -231,19 +377,40 @@ class _PosPageState extends State<PosPage> {
                     child: ChoiceChip(
                       label: const Text('Antar Kurir (+Rp 10rb)'),
                       selected: _delivery == 'antar_jemput',
-                      onSelected: (_) => setState(() => _delivery = 'antar_jemput'),
+                      onSelected: (_) =>
+                          setState(() => _delivery = 'antar_jemput'),
                     ),
                   ),
                 ],
               ),
               if (_delivery == 'antar_jemput') ...[
                 const SizedBox(height: 10),
-                TextField(controller: _addrCtrl, decoration: adminInputDecoration('Alamat Pengantaran')),
-                const SizedBox(height: 10),
                 TextField(
-                  controller: _distCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: adminInputDecoration('Jarak Antar (km)', hint: 'Maksimal $maxRadius km dari Admin'),
+                  controller: _addrCtrl,
+                  decoration: adminInputDecoration('Alamat Pengantaran'),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _distCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: adminInputDecoration(
+                          'Jarak Antar (km)',
+                          hint: 'Maksimal $maxRadius km',
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    OutlinedButton.icon(
+                      onPressed: _pickDeliveryMap,
+                      icon: const Icon(Icons.map, size: 18),
+                      label: const Text('Peta'),
+                    ),
+                  ],
                 ),
               ],
             ],
@@ -254,38 +421,71 @@ class _PosPageState extends State<PosPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const SectionHeader(number: 2, title: 'Pilih Layanan', subtitle: 'Ketuk angka untuk input desimal (misal 2.75 kg)'),
+              const SectionHeader(
+                number: 2,
+                title: 'Pilih Layanan',
+                subtitle: 'Ketuk angka untuk input desimal (misal 2.75 kg)',
+              ),
               const SizedBox(height: 10),
               if (widget.app.services.isEmpty)
-                const Text('Belum ada layanan.', style: TextStyle(color: AdminColors.slate500))
+                const Text(
+                  'Belum ada layanan.',
+                  style: TextStyle(color: AdminColors.slate500),
+                )
               else
                 ...widget.app.services.map((s) {
                   final id = s['id'].toString();
                   final qty = _cart[id] ?? 0;
                   return ListTile(
                     contentPadding: EdgeInsets.zero,
-                    onTap: () => _editDecimalQty(s as Map<String, dynamic>, qty),
-                    title: Text(s['name'].toString(), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                    subtitle: Text('Rp ${s['price']} / ${s['unit'] ?? 'kg'}', style: const TextStyle(fontSize: 12)),
+                    onTap: () =>
+                        _editDecimalQty(s as Map<String, dynamic>, qty),
+                    title: Text(
+                      s['name'].toString(),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14,
+                      ),
+                    ),
+                    subtitle: Text(
+                      'Rp ${s['price']} / ${s['unit'] ?? 'kg'}',
+                      style: const TextStyle(fontSize: 12),
+                    ),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         IconButton(
                           icon: const Icon(Icons.remove_circle_outline),
-                          onPressed: qty > 0 ? () => setState(() => _cart[id] = (qty - 1).clamp(0, 999)) : null,
+                          onPressed: qty > 0
+                              ? () => setState(
+                                  () => _cart[id] = (qty - 1).clamp(0, 999),
+                                )
+                              : null,
                         ),
                         InkWell(
-                          onTap: () => _editDecimalQty(s as Map<String, dynamic>, qty),
+                          onTap: () =>
+                              _editDecimalQty(s as Map<String, dynamic>, qty),
                           child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 4,
+                            ),
                             child: Text(
-                              qty % 1 == 0 ? qty.toStringAsFixed(0) : qty.toStringAsFixed(2),
-                              style: const TextStyle(fontWeight: FontWeight.bold, color: AdminColors.indigo),
+                              qty % 1 == 0
+                                  ? qty.toStringAsFixed(0)
+                                  : qty.toStringAsFixed(2),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: AdminColors.indigo,
+                              ),
                             ),
                           ),
                         ),
                         IconButton(
-                          icon: const Icon(Icons.add_circle_outline, color: AdminColors.indigo),
+                          icon: const Icon(
+                            Icons.add_circle_outline,
+                            color: AdminColors.indigo,
+                          ),
                           onPressed: () => setState(() => _cart[id] = qty + 1),
                         ),
                       ],
@@ -304,18 +504,34 @@ class _PosPageState extends State<PosPage> {
                 items: const [
                   DropdownMenuItem(value: 'tunai', child: Text('Tunai')),
                   DropdownMenuItem(value: 'qris', child: Text('QRIS')),
-                  DropdownMenuItem(value: 'nanti', child: Text('Bayar Nanti / COD')),
+                  DropdownMenuItem(
+                    value: 'nanti',
+                    child: Text('Bayar Nanti / COD'),
+                  ),
                 ],
                 onChanged: (v) => setState(() => _method = v ?? 'tunai'),
               ),
               const SizedBox(height: 10),
-              TextField(controller: _noteCtrl, decoration: adminInputDecoration('Catatan Khusus (opsional)')),
+              TextField(
+                controller: _noteCtrl,
+                decoration: adminInputDecoration('Catatan Khusus (opsional)'),
+              ),
               const SizedBox(height: 14),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('Total Bayar', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                  Text('Rp $total', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: AdminColors.indigo)),
+                  const Text(
+                    'Total Bayar',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                  ),
+                  Text(
+                    'Rp $total',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 18,
+                      color: AdminColors.indigo,
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 12),

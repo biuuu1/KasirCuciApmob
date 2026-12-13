@@ -44,6 +44,74 @@ class _QueuePageState extends State<QueuePage> {
     }
   }
 
+  Future<void> _editOrder(Map<String, dynamic> o) async {
+    final nameCtrl = TextEditingController(text: (o['customer_name'] ?? '').toString());
+    final addrCtrl = TextEditingController(text: (o['customer_address'] ?? '').toString());
+    final noteCtrl = TextEditingController(text: (o['delivery_notes'] ?? '').toString());
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: Text('Edit ${o['invoice_number'] ?? 'Pesanan'}'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(controller: nameCtrl, decoration: adminInputDecoration('Nama Pelanggan')),
+              const SizedBox(height: 10),
+              TextField(controller: addrCtrl, decoration: adminInputDecoration('Alamat')),
+              const SizedBox(height: 10),
+              TextField(controller: noteCtrl, decoration: adminInputDecoration('Catatan')),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Batal')),
+          ElevatedButton(onPressed: () => Navigator.pop(context, true), child: const Text('Simpan')),
+        ],
+      ),
+    );
+    if (ok == true && nameCtrl.text.trim().isNotEmpty) {
+      setState(() => _busyId = o['id'].toString());
+      try {
+        await ApiService.updateOrder(o['id'].toString(), {
+          'customer_name': nameCtrl.text.trim(),
+          'customer_address': addrCtrl.text.trim(),
+          'delivery_notes': noteCtrl.text.trim(),
+        });
+        await widget.app.refreshOrders();
+        if (mounted) showAdminToast(context, 'Transaksi berhasil diperbarui.');
+      } catch (e) {
+        if (mounted) showAdminToast(context, e.toString(), isError: true);
+      } finally {
+        if (mounted) setState(() => _busyId = null);
+      }
+    }
+    nameCtrl.dispose();
+    addrCtrl.dispose();
+    noteCtrl.dispose();
+  }
+
+  Future<void> _cancelOrder(Map<String, dynamic> o) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Batalkan Pesanan?'),
+        content: Text('Yakin membatalkan ${o['invoice_number'] ?? 'pesanan ini'}?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Tidak')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
+            child: const Text('Ya, Batalkan'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) {
+      await _advanceStatus(o, 'batal');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!widget.app.isLoggedIn) {
@@ -114,16 +182,27 @@ class _QueuePageState extends State<QueuePage> {
                               style: const TextStyle(fontSize: 12.5, color: AdminColors.slate500),
                             ),
                             const SizedBox(height: 10),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.end,
+                            Wrap(
+                              alignment: WrapAlignment.end,
+                              spacing: 8,
+                              runSpacing: 8,
                               children: [
+                                if (status == 'antrean') ...[
+                                  IconButton(
+                                    icon: const Icon(Icons.edit_outlined, color: AdminColors.indigo),
+                                    tooltip: 'Edit Transaksi',
+                                    onPressed: busy ? null : () => _editOrder(o),
+                                  ),
+                                  IconButton(
+                                    icon: const Icon(Icons.delete_outline, color: Colors.red),
+                                    tooltip: 'Batalkan Transaksi',
+                                    onPressed: busy ? null : () => _cancelOrder(o),
+                                  ),
+                                ],
                                 if (o['payment_status'] != 'lunas')
-                                  Padding(
-                                    padding: const EdgeInsets.only(right: 8),
-                                    child: OutlinedButton(
-                                      onPressed: busy ? null : () => _markPaid(o),
-                                      child: const Text('Tandai Lunas'),
-                                    ),
+                                  OutlinedButton(
+                                    onPressed: busy ? null : () => _markPaid(o),
+                                    child: const Text('Tandai Lunas'),
                                   ),
                                 ElevatedButton(
                                   onPressed: busy ? null : () => _advanceStatus(o, next),
