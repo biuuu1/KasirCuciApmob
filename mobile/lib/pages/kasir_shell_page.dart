@@ -56,8 +56,8 @@ class _KasirShellPageState extends State<KasirShellPage> {
             foregroundColor: AdminColors.slate900,
             elevation: 0,
             leading: IconButton(
-              icon: const Icon(Icons.arrow_back),
-              tooltip: 'Kembali ke Landing',
+              icon: const Icon(Icons.swap_horiz),
+              tooltip: 'Ganti Role',
               onPressed: widget.onSwitchRole,
             ),
             title: Column(

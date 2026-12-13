@@ -42,8 +42,8 @@ class _AdminHomePageState extends State<AdminHomePage> {
             backgroundColor: Colors.white,
             elevation: 0,
             leading: IconButton(
-              icon: const Icon(Icons.arrow_back),
-              tooltip: 'Kembali ke Landing',
+              icon: const Icon(Icons.swap_horiz),
+              tooltip: 'Ganti Role',
               onPressed: widget.onBack,
             ),
             title: Text(

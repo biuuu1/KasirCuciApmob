@@ -89,6 +89,11 @@ class _QueuePageState extends State<QueuePage> {
                       ),
                     ),
                   ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Titik: ${picked.latitude.toStringAsFixed(5)}, ${picked.longitude.toStringAsFixed(5)}',
+                    style: const TextStyle(fontSize: 11.5, color: AdminColors.indigo),
+                  ),
                 ],
               ],
             ),
