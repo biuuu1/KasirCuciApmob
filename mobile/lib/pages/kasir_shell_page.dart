@@ -68,7 +68,10 @@ class _KasirShellPageState extends State<KasirShellPage> {
             actions: [
               if (widget.app.isLoggedIn)
                 TextButton.icon(
-                  onPressed: widget.app.logout,
+                  onPressed: () async {
+                    await widget.app.logout();
+                    widget.onSwitchRole();
+                  },
                   icon: const Icon(Icons.logout, size: 18, color: Colors.red),
                   label: const Text('Keluar', style: TextStyle(color: Colors.red)),
                 )
