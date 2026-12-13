@@ -5,6 +5,7 @@ import '../context/app_context.dart';
 import 'delivery_page.dart';
 import 'history_page.dart';
 import 'kasir_login_modal.dart';
+import 'location_confirm_page.dart';
 import 'pos_page.dart';
 import 'queue_page.dart';
 
@@ -27,8 +28,19 @@ class _KasirShellPageState extends State<KasirShellPage> {
     widget.app.loadInitialData();
   }
 
-  void _openLogin() {
-    showDialog(context: context, builder: (_) => KasirLoginModal(app: widget.app));
+  Future<void> _openLogin() async {
+    final ok = await showDialog<bool>(context: context, builder: (_) => KasirLoginModal(app: widget.app));
+    if (ok == true && mounted) {
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (ctx) => LocationConfirmPage(
+            role: 'kasir',
+            label: 'Kasir ${widget.app.session?['cashier_code'] ?? ''}',
+            onContinue: () => Navigator.of(ctx).pop(),
+          ),
+        ),
+      );
+    }
   }
 
   @override
