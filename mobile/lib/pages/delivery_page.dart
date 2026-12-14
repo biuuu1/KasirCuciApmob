@@ -55,6 +55,9 @@ class DeliveryPage extends StatelessWidget {
       itemBuilder: (context, i) {
         final o = list[i] as Map<String, dynamic>;
         final addr = (o['customer_address'] ?? '').toString();
+        final lat = o['latitude'];
+        final lng = o['longitude'];
+        final mapsDest = (lat != null && lng != null) ? '$lat,$lng' : Uri.encodeComponent(addr);
         var phone = (o['customer_phone'] ?? '').toString().replaceAll(RegExp(r'\D'), '');
         if (phone.startsWith('0')) phone = '62${phone.substring(1)}';
         if (!phone.startsWith('62') && phone.isNotEmpty) phone = '62$phone';
@@ -63,10 +66,11 @@ class DeliveryPage extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text((o['invoice_number'] ?? '#').toString(), style: const TextStyle(fontWeight: FontWeight.bold, color: AdminColors.indigo)),
-              Text('${o['customer_name']} • $addr', style: const TextStyle(fontSize: 13)),
+              Text('${o['customer_name']} • ${(o['customer_address'] ?? '-').toString()}', style: const TextStyle(fontSize: 13)),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
+                runSpacing: 8,
                 children: [
                   OutlinedButton.icon(
                     onPressed: () => _openUrl(context, 'https://api.whatsapp.com/send?phone=$phone&text=Halo%20${Uri.encodeComponent((o['customer_name'] ?? '').toString())}'),
@@ -74,17 +78,16 @@ class DeliveryPage extends StatelessWidget {
                     label: const Text('WhatsApp'),
                   ),
                   OutlinedButton.icon(
-                    onPressed: () => _openUrl(context, 'https://www.google.com/maps/dir/?api=1&destination=${Uri.encodeComponent(addr)}'),
+                    onPressed: () => _openUrl(context, 'https://www.google.com/maps/dir/?api=1&destination=$mapsDest'),
                     icon: const Icon(Icons.map, size: 16),
                     label: const Text('Maps'),
                   ),
-                  if (o['status'] == 'proses' || o['status'] == 'selesai' || o['status'] == 'diantar')
-                    ElevatedButton.icon(
-                      onPressed: () => _uploadProof(context, o),
-                      style: ElevatedButton.styleFrom(backgroundColor: AdminColors.indigo, foregroundColor: Colors.white),
-                      icon: const Icon(Icons.camera_alt, size: 16),
-                      label: const Text('Upload Bukti'),
-                    ),
+                  ElevatedButton.icon(
+                    onPressed: () => _uploadProof(context, o),
+                    style: ElevatedButton.styleFrom(backgroundColor: AdminColors.indigo, foregroundColor: Colors.white),
+                    icon: const Icon(Icons.camera_alt, size: 16),
+                    label: const Text('Upload Bukti'),
+                  ),
                 ],
               ),
             ],

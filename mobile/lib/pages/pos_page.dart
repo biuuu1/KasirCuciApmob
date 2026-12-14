@@ -30,6 +30,8 @@ class _PosPageState extends State<PosPage> {
   String _method = 'tunai';
   bool _express = false;
   bool _busy = false;
+  double? _pickedLat;
+  double? _pickedLng;
 
   @override
   void dispose() {
@@ -139,7 +141,11 @@ class _PosPageState extends State<PosPage> {
     );
     if (ok == true && mounted) {
       final km = _haversineKm(outletLat, outletLng, picked.latitude, picked.longitude);
-      setState(() => _distCtrl.text = km.toStringAsFixed(2));
+      setState(() {
+        _pickedLat = picked.latitude;
+        _pickedLng = picked.longitude;
+        _distCtrl.text = km.toStringAsFixed(2);
+      });
       showAdminToast(context, 'Jarak otomatis terhitung: ${km.toStringAsFixed(2)} km');
     }
   }
@@ -333,6 +339,8 @@ class _PosPageState extends State<PosPage> {
         'customer_phone': _phoneCtrl.text.replaceAll(RegExp(r'\D'), ''),
         'customer_address': _addrCtrl.text.trim(),
         'delivery_type': delivery,
+        if (delivery == 'antar_jemput' && _pickedLat != null) 'latitude': _pickedLat,
+        if (delivery == 'antar_jemput' && _pickedLng != null) 'longitude': _pickedLng,
         'service_type': _express ? 'express' : 'reguler',
         'payment_method': method,
         'payment_status': method == 'nanti' ? 'belum_lunas' : 'lunas',
@@ -348,6 +356,8 @@ class _PosPageState extends State<PosPage> {
         _addrCtrl.clear();
         _distCtrl.clear();
         _noteCtrl.clear();
+        _pickedLat = null;
+        _pickedLng = null;
         _express = false;
       });
       showAdminToast(context, 'Transaksi berhasil disimpan!');

@@ -108,12 +108,20 @@ class _QueuePageState extends State<QueuePage> {
     if (ok == true && nameCtrl.text.trim().isNotEmpty) {
       setState(() => _busyId = o['id'].toString());
       try {
+        final rawItems = (o['items'] as List<dynamic>?) ?? [];
+        final items = rawItems
+            .map((it) => {
+                  'product_id': it['product_id'],
+                  'quantity': double.tryParse('${it['quantity']}') ?? 1,
+                })
+            .toList();
         await ApiService.updateOrder(o['id'].toString(), {
           'customer_name': nameCtrl.text.trim(),
           'customer_address': addrCtrl.text.trim(),
           'delivery_notes': noteCtrl.text.trim(),
           if (isDelivery) 'latitude': picked.latitude,
           if (isDelivery) 'longitude': picked.longitude,
+          if (items.isNotEmpty) 'items': items,
         });
         await widget.app.refreshOrders();
         if (mounted) showAdminToast(context, 'Transaksi berhasil diperbarui.');
